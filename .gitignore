@@ -1,0 +1,8 @@
+# Downloaded toolchains and local scratch outputs
+.cache/
+.faber/
+out/
+*.stats.json
+__pycache__/
+*.pyc
+.DS_Store
