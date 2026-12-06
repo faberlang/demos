@@ -12,7 +12,7 @@
 </p>
 
 <p>
-  <a href="b300-8x-nvlink-stencil-deck.pdf"><strong>Demo Deck (PDF)</strong></a> ·
+  <a href="b300-8x-nvlink-stencil-deck.pdf"><strong>Technical Brief (PDF)</strong></a> ·
   <a href="#measured-results"><strong>Measured Results</strong></a> ·
   <a href="#reproduce-on-runpod"><strong>Reproduce</strong></a> ·
   <a href="#how-it-works"><strong>How It Works</strong></a> ·
@@ -24,7 +24,7 @@
 ---
 
 > [!IMPORTANT]
-> **Point-in-time verified run (`2026-12-06`):** `8× NVIDIA B300 SXM6 PC` (`288.4 GB` each / `2.31 TB` aggregate, all-to-all `NV18` NVLink 5, `SM 10.3`, driver `595.112.07`), `faber 1.31.0` (`faber-edge` `11d0bc0c580b`). Raw receipt committed at [`receipts/2026-12-06-8x-b300-sxm6.json`](receipts/2026-12-06-8x-b300-sxm6.json). **5-page overview deck:** [`b300-8x-nvlink-stencil-deck.pdf`](b300-8x-nvlink-stencil-deck.pdf).
+> **Point-in-time verified run (`2026-12-06`):** `8× NVIDIA B300 SXM6 PC` (`288.4 GB` each / `2.31 TB` aggregate, all-to-all `NV18` NVLink 5, `SM 10.3`, driver `595.112.07`), `faber 1.31.0` (`faber-edge` `11d0bc0c580b`). Raw receipt committed at [`receipts/2026-12-06-8x-b300-sxm6.json`](receipts/2026-12-06-8x-b300-sxm6.json). **4-page technical brief:** [`b300-8x-nvlink-stencil-deck.pdf`](b300-8x-nvlink-stencil-deck.pdf).
 
 ## Measured Results
 
