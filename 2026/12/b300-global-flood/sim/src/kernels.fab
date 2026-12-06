@@ -43,11 +43,11 @@ locale = "en"
 # limiter is monotonized central: the central difference clipped to twice
 # each one-sided difference. Like minmod it is exact on linear fields and
 # total-variation-diminishing; away from extrema it can retain more of the
-# second-order slope than minmod. At extrema both limiters return zero because
-# the one-sided differences have opposite signs (halving at smooth extrema
-# cost about 5x the day-5 height error on the Williamson 2 test). Slopes are
-# three stencil cells are wet, so the scheme is first order beside a dry
-# cell.
+# second-order slope than minmod. Away from extrema, minmod's smaller slope
+# cost about 5x the day-5 height error on the Williamson 2 test. At extrema
+# both limiters return zero because the one-sided differences have opposite
+# signs. Slopes are limited only when all three stencil cells are wet, so the
+# scheme is first order beside a dry cell.
 #
 # THE FACE PLANES. A flux is computed once per face and stored already
 # multiplied by the face length and its open fraction (a wall segment of a
