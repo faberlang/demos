@@ -21,7 +21,14 @@ permissions:
 
 jobs:
   pass:
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'issues' && github.event.issue.pull_request == null)
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'issues' &&
+       github.event.issue.pull_request == null &&
+       (github.event.action == 'closed' ||
+        (github.event.action == 'labeled' &&
+         startsWith(github.event.label.name, 'faber:') &&
+         github.event.label.name != 'faber:explain-only')))
     uses: faberlang/.github/.github/workflows/org-pass.yml@main
     secrets: inherit
     with:
