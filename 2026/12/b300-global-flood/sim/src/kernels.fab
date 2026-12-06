@@ -40,11 +40,12 @@ locale = "en"
 # hydrostatic reconstruction of Audusse et al. (2004) against the face bed
 # z* = the sill, which gives the star depths h* = max(0, h_side + z_side -
 # z*); then an HLL flux of mass and of the three momentum components. The
-# limiter is monotonized central, the central difference clipped to twice
-# each one-sided difference: exact on linear fields and
-# total-variation-diminishing like minmod, but it keeps the full second-order
-# slope at an extremum, where minmod halves it (halving it cost about 5x the
-# day-5 height error on the Williamson 2 test). Slopes are zero unless all
+# limiter is monotonized central: the central difference clipped to twice
+# each one-sided difference. Like minmod it is exact on linear fields and
+# total-variation-diminishing; away from extrema it can retain more of the
+# second-order slope than minmod. At extrema both limiters return zero because
+# the one-sided differences have opposite signs (halving at smooth extrema
+# cost about 5x the day-5 height error on the Williamson 2 test). Slopes are
 # three stencil cells are wet, so the scheme is first order beside a dry
 # cell.
 #
