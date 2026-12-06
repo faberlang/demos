@@ -344,8 +344,6 @@ fn parameter_block(int n, FlipProfile flip) → list<f64> {
 
 +++ faber test
 test "parameter block keeps the profile duration" {
-    # `+++ faber test` marks the test section. This checks that a caller's
-    # duration survives profile construction and parameter-block encoding.
     let list<f64> block ← parameter_block(CORPUS_N, flip_profile(12.0))
     assert block[PRM_FLIP_DURATION ↦ int] ≡ 12.0 * 3600.0
 }
