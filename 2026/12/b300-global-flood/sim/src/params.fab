@@ -257,11 +257,11 @@ fn flip_profile(float duration_hours) → FlipProfile {
     let float power ← 0.5.maximum(-math.ln(2.0) ÷ (2.0 * math.ln(math.cos(delta))))
     # Normalize so the rate integrates to the full angle over the duration.
     let int n ← 4000
-    mut float integral ← 0.0
-
-    for exclusive n let i {
+    let float pi ← math.PI()
+    let float integral ← reduce exclusive n carry 0.0 as acc let i {
         let float s ← ((i ↦ float) + 0.5) ÷ (n ↦ float) * duration_seconds
-        integral ← integral + (math.sin(math.PI() * s ÷ duration_seconds).power(2.0 * power) ⊥ 0.0)
+        let float term ← (pi * s ÷ duration_seconds).sin().power(2.0 * power) ⊥ 0.0
+        return acc + term
     }
 
     let float k ← angle ÷ (integral * duration_seconds ÷ (n ↦ float))
@@ -273,7 +273,7 @@ fn flip_profile(float duration_hours) → FlipProfile {
 fn parameter_block(int n, FlipProfile flip) → list<f64> {
     mut list<f64> block ← []
 
-    for exclusive PRM_SIZE let k {
+    for exclusive PRM_SIZE {
         block.append(0.0)
     }
 

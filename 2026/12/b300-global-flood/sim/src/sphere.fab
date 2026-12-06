@@ -162,7 +162,7 @@ kernel pick(f64 k, f64 x, f64 y, f64 z) → f64 {
 }
 
 kernel floor_of(f64 x) → f64 {
-    return x - x % 1.0
+    return x.floor()
 }
 
 kernel tan_of(f64 x) → f64 {
@@ -338,8 +338,10 @@ kernel line_angle(tensor<f64, [32]> prm, f64 k) → f64 {
 # see interior cells only.
 @ public
 kernel cell_geometry<size R, size C>(tensor<f64, [32]> prm, mut tensor<f64, [R, C]> nx, mut tensor<f64, [R, C]> ny, mut tensor<f64, [R, C]> nz, mut tensor<f64, [R, C]> area, mut tensor<f64, [R, C]> inv_ds) → void {
-    for from area at [i, j] thread lane let old {
-        let f64 n ← prm[PRM_N]
+    let f64 n ← prm[PRM_N]
+    let f64 rad ← prm[PRM_RADIUS]
+
+    for from area at [i, j] thread lane let ? {
         let f64 r ← i ↦ f64
         let f64 f ← face_of(prm, r)
         let f64 lr ← local_row(prm, r)
@@ -351,7 +353,6 @@ kernel cell_geometry<size R, size C>(tensor<f64, [32]> prm, mut tensor<f64, [R, 
         nz[[i, j]] ← point(f, gx, gy, 2.0)
 
         if lr ≽ 0.0 and lr ≺ n and lc ≽ 0.0 and lc ≺ n {
-            let f64 rad ← prm[PRM_RADIUS]
             let f64 x1 ← tan_of(line_angle(prm, lc))
             let f64 x2 ← tan_of(line_angle(prm, lc + 1.0))
             let f64 y1 ← tan_of(line_angle(prm, lr))
@@ -375,9 +376,10 @@ kernel cell_geometry<size R, size C>(tensor<f64, [32]> prm, mut tensor<f64, [R, 
 # (m), for the x-face plane (west faces) and the y-face plane (south faces).
 @ public
 kernel face_geometry<size R, size C>(tensor<f64, [32]> prm, mut tensor<f64, [R, C]> xn_x, mut tensor<f64, [R, C]> xn_y, mut tensor<f64, [R, C]> xn_z, mut tensor<f64, [R, C]> x_len, mut tensor<f64, [R, C]> yn_x, mut tensor<f64, [R, C]> yn_y, mut tensor<f64, [R, C]> yn_z, mut tensor<f64, [R, C]> y_len) → void {
-    for from x_len at [i, j] thread lane let old {
-        let f64 n ← prm[PRM_N]
-        let f64 rad ← prm[PRM_RADIUS]
+    let f64 n ← prm[PRM_N]
+    let f64 rad ← prm[PRM_RADIUS]
+
+    for from x_len at [i, j] thread lane let ? {
         let f64 r ← i ↦ f64
         let f64 f ← face_of(prm, r)
         let f64 lr ← local_row(prm, r)
@@ -467,7 +469,7 @@ kernel neighbour_tables<size R, size C>(tensor<f64, [32]> prm, tensor<i32, [R, C
     let f64 cols ← prm[PRM_COLS] - 1.0
     let f64 rows ← prm[PRM_ROWS] - 1.0
 
-    for from fe_col at [i, j] thread lane let old {
+    for from fe_col at [i, j] thread lane let ? {
         let f64 sc ← src_col[[i, j]] ↦ f64
         let f64 sr ← src_row[[i, j]] ↦ f64
         # Clamped at the panel edge: a corner ghost's source is itself, and
@@ -490,8 +492,9 @@ kernel neighbour_tables<size R, size C>(tensor<f64, [32]> prm, tensor<i32, [R, C
 # 2 corner. Computed geometrically, not from a hand-written edge table.
 @ public
 kernel ghost_sources<size R, size C>(tensor<f64, [32]> prm, mut tensor<i32, [R, C]> src_row, mut tensor<i32, [R, C]> src_col, mut tensor<i32, [R, C]> kind) → void {
-    for from kind at [i, j] thread lane let old {
-        let f64 n ← prm[PRM_N]
+    let f64 n ← prm[PRM_N]
+
+    for from kind at [i, j] thread lane let ? {
         let f64 r ← i ↦ f64
         let f64 c ← j ↦ f64
         let f64 f ← face_of(prm, r)
@@ -542,8 +545,9 @@ kernel ghost_sources<size R, size C>(tensor<f64, [32]> prm, mut tensor<i32, [R, 
 # inert r1/c1.
 @ public
 kernel ghost_interp_tables<size R, size C>(tensor<f64, [32]> prm, mut tensor<i32, [R, C]> dr_r0, mut tensor<i32, [R, C]> dr_r1, mut tensor<i32, [R, C]> dr_c0, mut tensor<i32, [R, C]> dr_c1, mut tensor<f64, [R, C]> wtx, mut tensor<f64, [R, C]> wty) → void {
-    for from dr_r0 at [i, j] thread lane let old {
-        let f64 n ← prm[PRM_N]
+    let f64 n ← prm[PRM_N]
+
+    for from dr_r0 at [i, j] thread lane let ? {
         let f64 r ← i ↦ f64
         let f64 c ← j ↦ f64
         let f64 f ← face_of(prm, r)
@@ -646,8 +650,9 @@ kernel mirror_part(tensor<f64, [32]> prm, f64 high, f64 ox, f64 oy, f64 oz, f64 
 # Seam mirror tables for the x-face plane (mx_*) and the y-face plane (my_*).
 @ public
 kernel seam_mirrors<size R, size C>(tensor<f64, [32]> prm, mut tensor<i32, [R, C]> mx_row, mut tensor<i32, [R, C]> mx_col, mut tensor<i32, [R, C]> mx_code, mut tensor<i32, [R, C]> my_row, mut tensor<i32, [R, C]> my_col, mut tensor<i32, [R, C]> my_code) → void {
-    for from mx_code at [i, j] thread lane let old {
-        let f64 n ← prm[PRM_N]
+    let f64 n ← prm[PRM_N]
+
+    for from mx_code at [i, j] thread lane let ? {
         let f64 r ← i ↦ f64
         let f64 f ← face_of(prm, r)
         let f64 lr ← local_row(prm, r)

@@ -84,7 +84,7 @@ main args args {
 
     # Exact analytical amplitude after `steps` iterations: (0.5)^steps
     mut f64 amp ← 1.0
-    for exclusive steps let ? {
+    for exclusive steps {
         amp ← amp * 0.5
     }
 
@@ -92,25 +92,22 @@ main args args {
     mut int checked ← 0
     mut int mismatches ← 0
     mut f64 max_err ← 0.0
-    for range 1 ‥ 8 let k {
-        let int seam_r ← (k * rows) / 8
-        for range (-1) ‥ 2 let dr {
-            let int r ← seam_r + dr
-            if r ≽ steps + 1 and r ≺ rows - steps - 1 {
-                let int c ← 32768 + k * 13
-                let int idx ← r * W + c
-                let f64 got ← a[[idx]]
-                let f64 sign ← ((r + c) % 2 ≡ 0) ✓ 1.0 ✗ (-1.0)
-                let f64 want ← sign * amp
-                let f64 err ← (got - want).abs()
-                if err ≻ max_err {
-                    max_err ← err
-                }
-                if err ≻ 0.000000000001 {
-                    mismatches ← mismatches + 1
-                }
-                checked ← checked + 1
+    for range 1 ‥ 8, range (-1) ‥ 2 let k, dr {
+        let int r ← (k * rows) / 8 + dr
+        if r ≽ steps + 1 and r ≺ rows - steps - 1 {
+            let int c ← 32768 + k * 13
+            let int idx ← r * W + c
+            let f64 got ← a[[idx]]
+            let f64 sign ← ((r + c) % 2 ≡ 0) ✓ 1.0 ✗ (-1.0)
+            let f64 want ← sign * amp
+            let f64 err ← (got - want).abs()
+            if err ≻ max_err {
+                max_err ← err
             }
+            if err ≻ 0.000000000001 {
+                mismatches ← mismatches + 1
+            }
+            checked ← checked + 1
         }
     }
 
