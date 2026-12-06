@@ -12,6 +12,7 @@
 </p>
 
 <p>
+  <a href="b300-global-flood-deck.pdf"><strong>Demo Deck (PDF)</strong></a> ·
   <a href="#measured-results"><strong>Measured Results</strong></a> ·
   <a href="#reproduce-in-under-60-seconds"><strong>Reproduce</strong></a> ·
   <a href="#why-b300"><strong>Why B300</strong></a> ·
@@ -30,7 +31,7 @@
 </picture>
 
 > [!IMPORTANT]
-> **Point-in-time verified run (`2026-12-06`):** `NVIDIA B300 SXM6 AC` (`288.4 GB`, `SM 10.3`, driver `595.112.07`), `faber 1.31.0` (`faber-edge` `11d0bc0c580b`). Raw telemetry committed at [`receipts/2026-12-06-b300-sxm6.json`](receipts/2026-12-06-b300-sxm6.json).
+> **Point-in-time verified run (`2026-12-06`):** `NVIDIA B300 SXM6 AC` (`288.4 GB`, `SM 10.3`, driver `595.112.07`), `faber 1.31.0` (`faber-edge` `11d0bc0c580b`). Raw telemetry committed at [`receipts/2026-12-06-b300-sxm6.json`](receipts/2026-12-06-b300-sxm6.json). **5-page overview deck:** [`b300-global-flood-deck.pdf`](b300-global-flood-deck.pdf).
 
 ## Measured Results
 
