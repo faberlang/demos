@@ -1,0 +1,138 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 280" width="960" height="280" role="img" aria-label="Faber Demos — Hardware-verified Faber workloads and metered GPU receipts">
+  <defs>
+    <clipPath id="demos-clip-l">
+      <rect width="960" height="280" rx="14" />
+    </clipPath>
+    <linearGradient id="d-bg-l" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fdfbf7" />
+      <stop offset="55%" stop-color="#f8f5ee" />
+      <stop offset="100%" stop-color="#f1f5f9" />
+    </linearGradient>
+    <radialGradient id="d-gold-l" cx="22%" cy="42%" r="36%">
+      <stop offset="0%" stop-color="#c48a3a" stop-opacity="0.12" />
+      <stop offset="100%" stop-color="#f8f5ee" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="d-em-l" cx="78%" cy="60%" r="36%">
+      <stop offset="0%" stop-color="#059669" stop-opacity="0.10" />
+      <stop offset="100%" stop-color="#f1f5f9" stop-opacity="0" />
+    </radialGradient>
+    <pattern id="d-grid-l" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#9a6b24" stroke-width="0.6" opacity="0.09" />
+    </pattern>
+    <linearGradient id="d-gold-stroke-l" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#c48a3a" />
+      <stop offset="100%" stop-color="#8a5a19" />
+    </linearGradient>
+    <marker id="d-arr-cyan-l" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#0284c7" />
+    </marker>
+    <marker id="d-arr-em-l" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#059669" />
+    </marker>
+    <marker id="d-arr-gold-l" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#b45309" />
+    </marker>
+  </defs>
+
+  <style>
+    .sig-a { stroke-dasharray: 7 13; animation: d-flow 2.0s linear infinite; }
+    .sig-b { stroke-dasharray: 7 13; animation: d-flow 2.0s linear -1.0s infinite; }
+    .dot-pulse { animation: d-pulse 3.0s ease-in-out infinite; }
+    @keyframes d-flow { from { stroke-dashoffset: 40; } to { stroke-dashoffset: 0; } }
+    @keyframes d-pulse { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
+    @media (prefers-reduced-motion: reduce) {
+      .sig-a, .sig-b, .dot-pulse { animation: none; }
+    }
+  </style>
+
+  <g clip-path="url(#demos-clip-l)">
+    <rect width="960" height="280" fill="url(#d-bg-l)" />
+    <rect width="960" height="280" fill="url(#d-grid-l)" />
+    <rect width="960" height="280" fill="url(#d-gold-l)" />
+    <rect width="960" height="280" fill="url(#d-em-l)" />
+    <rect x="0.75" y="0.75" width="958.5" height="278.5" rx="13.5" fill="none" stroke="#cbd5e1" stroke-width="1.2" />
+
+    <g stroke="#9a6b24" stroke-width="1" opacity="0.35" fill="none">
+      <path d="M 18 28 L 18 18 L 28 18" />
+      <path d="M 932 18 L 942 18 L 942 28" />
+      <path d="M 18 252 L 18 262 L 28 262" />
+      <path d="M 932 262 L 942 262 L 942 252" />
+    </g>
+
+    <g transform="translate(46, 48)">
+      <rect width="54" height="54" rx="11" fill="#ffffff" stroke="url(#d-gold-stroke-l)" stroke-width="1.5" />
+      <rect x="13" y="13" width="28" height="28" rx="5" fill="none" stroke="#9a6b24" stroke-width="2.2" />
+      <path d="M 21 20 L 35 27 L 21 34 Z" fill="#059669" />
+    </g>
+
+    <text x="116" y="79" fill="#0f172a" font-family="ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="36" font-weight="800" letter-spacing="6">FABER DEMOS</text>
+    <text x="118" y="99" fill="#9a6b24" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.2" font-weight="700" letter-spacing="1.4">REPRODUCIBLE HARDWARE WORKLOADS</text>
+
+    <line x1="46" y1="124" x2="424" y2="124" stroke="#9a6b24" stroke-width="1" opacity="0.25" />
+
+    <text x="46" y="148" fill="#1e293b" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="13">Point-in-time .fab programs compiled directly to PTX.</text>
+    <text x="46" y="167" fill="#475569" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="12.5">Metered on real GPUs with pinned receipts and dollar costs.</text>
+
+    <g transform="translate(46, 190)" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.2">
+      <rect x="0" y="0" width="176" height="24" rx="6" fill="#ffffff" stroke="#d6c5a3" />
+      <text x="12" y="15.5" fill="#92400e">direct .fab → PTX</text>
+
+      <rect x="186" y="0" width="186" height="24" rx="6" fill="#ffffff" stroke="#86efac" />
+      <text x="198" y="15.5" fill="#047857">zero nvcc · zero PyTorch</text>
+
+      <rect x="0" y="32" width="176" height="24" rx="6" fill="#ffffff" stroke="#bae6fd" />
+      <text x="12" y="47.5" fill="#0369a1">211 GB single-B300</text>
+
+      <rect x="186" y="32" width="186" height="24" rx="6" fill="#ffffff" stroke="#cbd5e1" />
+      <text x="198" y="47.5" fill="#334155">1×–8× NVLink receipts</text>
+    </g>
+
+    <g transform="translate(454, 34)">
+      <rect width="466" height="212" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2" />
+
+      <text x="18" y="24" fill="#0369a1" font-family="ui-monospace, Menlo, monospace" font-size="9.5" font-weight="700" letter-spacing="1.2">ZERO-TOOLCHAIN GPU EXECUTION · SM 10.3</text>
+
+      <g transform="translate(18, 36)">
+        <rect width="122" height="46" rx="8" fill="#f8fafc" stroke="#cbd5e1" />
+        <text x="61" y="21" text-anchor="middle" fill="#0f172a" font-family="ui-monospace, Menlo, monospace" font-size="11.5" font-weight="700">sim/*.fab</text>
+        <text x="61" y="36" text-anchor="middle" fill="#475569" font-family="ui-monospace, monospace" font-size="9.2">self-contained</text>
+      </g>
+      <g transform="translate(174, 36)">
+        <rect width="122" height="46" rx="8" fill="#f0f9ff" stroke="#0284c7" stroke-opacity="0.55" stroke-width="1.2" />
+        <text x="61" y="21" text-anchor="middle" fill="#0c4a6e" font-family="ui-monospace, Menlo, monospace" font-size="11.5" font-weight="700">faber-edge</text>
+        <text x="61" y="36" text-anchor="middle" fill="#0369a1" font-family="ui-monospace, monospace" font-size="9.2">30 MB · 3.7 s</text>
+      </g>
+      <g transform="translate(330, 36)">
+        <rect width="118" height="46" rx="8" fill="#fffbeb" stroke="#d97706" stroke-opacity="0.55" stroke-width="1.2" />
+        <text x="59" y="21" text-anchor="middle" fill="#92400e" font-family="ui-monospace, Menlo, monospace" font-size="11.5" font-weight="700">PTX → SASS</text>
+        <text x="59" y="36" text-anchor="middle" fill="#78350f" font-family="ui-monospace, monospace" font-size="9.2">driver JIT 3.6 s</text>
+      </g>
+
+      <line x1="140" y1="59" x2="170" y2="59" stroke="#bae6fd" stroke-width="1.8" />
+      <line x1="296" y1="59" x2="326" y2="59" stroke="#fde68a" stroke-width="1.8" />
+      <line class="sig-a" x1="140" y1="59" x2="170" y2="59" stroke="#0284c7" stroke-width="1.8" marker-end="url(#d-arr-cyan-l)" />
+      <line class="sig-a" x1="296" y1="59" x2="326" y2="59" stroke="#b45309" stroke-width="1.8" marker-end="url(#d-arr-gold-l)" />
+
+      <path d="M 389 82 L 389 102 L 128 102 L 128 122" fill="none" stroke="#a7f3d0" stroke-width="1.6" />
+      <path d="M 389 82 L 389 102 L 348 102 L 348 122" fill="none" stroke="#a7f3d0" stroke-width="1.6" />
+      <path class="sig-b" d="M 389 82 L 389 102 L 128 102 L 128 122" fill="none" stroke="#059669" stroke-width="1.6" marker-end="url(#d-arr-em-l)" />
+      <path class="sig-b" d="M 389 82 L 389 102 L 348 102 L 348 122" fill="none" stroke="#059669" stroke-width="1.6" marker-end="url(#d-arr-em-l)" />
+
+      <g transform="translate(18, 126)">
+        <rect width="208" height="68" rx="8" fill="#ecfdf5" stroke="#059669" stroke-opacity="0.45" stroke-width="1.2" />
+        <circle class="dot-pulse" cx="14" cy="17" r="3.2" fill="#059669" />
+        <text x="25" y="21" fill="#065f46" font-family="ui-monospace, Menlo, monospace" font-size="10.8" font-weight="700">1× B300 · global-flood</text>
+        <text x="14" y="40" fill="#0f172a" font-family="ui-monospace, Menlo, monospace" font-size="10.2">211.2 GB FP64 · 403M cells</text>
+        <text x="14" y="56" fill="#047857" font-family="ui-monospace, Menlo, monospace" font-size="9.5">173.3M/s · 0 ppb · 23¢/run</text>
+      </g>
+
+      <g transform="translate(240, 126)">
+        <rect width="208" height="68" rx="8" fill="#f0f9ff" stroke="#0284c7" stroke-opacity="0.45" stroke-width="1.2" />
+        <circle class="dot-pulse" cx="14" cy="17" r="3.2" fill="#0284c7" />
+        <text x="25" y="21" fill="#0c4a6e" font-family="ui-monospace, Menlo, monospace" font-size="10.8" font-weight="700">8× B300 · NV18 stencil</text>
+        <text x="14" y="40" fill="#0f172a" font-family="ui-monospace, Menlo, monospace" font-size="10.2">2.15B FP64 · --partitions N</text>
+        <text x="14" y="56" fill="#0369a1" font-family="ui-monospace, Menlo, monospace" font-size="9.5">100.2 G/s · 14.5 TB peer</text>
+      </g>
+    </g>
+  </g>
+</svg>

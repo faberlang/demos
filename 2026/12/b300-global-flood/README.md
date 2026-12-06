@@ -1,82 +1,44 @@
-# Planetary-Scale FP64 Global Flood on a Single NVIDIA B300 (288 GB)
+<div align="center">
 
-> **Point-in-time demo:** `2026-12` · **Language:** [Faber](https://faberlang.dev) (direct `.fab` → PTX, `--device cuda`) · **Hardware target:** 1× NVIDIA B300 SXM6 288 GB (`sm_103`)
+<h1>Planetary-Scale FP64 Global Flood on 1× NVIDIA B300</h1>
 
-A self-contained, single-command benchmark that scales a **whole-Earth cubed-sphere shallow-water PDE solver** (`global-flood`) in **native IEEE binary64 (`f64`)** from **0.84 GB (`C512`) to 211+ GB (`C8192`, ~1.13 km global resolution)** on a **single GPU**—using pure Faber compiled directly to NVIDIA PTX with **zero `nvcc`, zero PyTorch, zero cuBLAS, and zero external data downloads**.
+<p><strong>A whole-Earth cubed-sphere shallow-water PDE solver in native IEEE binary64 scaling from 0.84 GB (<code>C512</code>) to 211.20 GB (<code>C8192</code>, ~1.13 km global grid) on a single GPU—compiled directly from pure Faber to PTX with zero <code>nvcc</code>, zero PyTorch, and zero dataset downloads.</strong></p>
 
-<!-- Replace with tracked RunPod B300 affiliate deploy link once issued -->
-> **Deploy on RunPod B300:** *(Tracked B300 deploy link placeholder — pod config in [`runpod-template.json`](runpod-template.json))*
+<p>
+  <a href="https://faberlang.dev"><img alt="Faber" src="https://img.shields.io/badge/language-Faber-c48a3a?style=flat-square" /></a>
+  <a href="receipts/2026-12-06-b300-sxm6.json"><img alt="Peak VRAM" src="https://img.shields.io/badge/peak%20VRAM-211.20%20GB%20FP64-0284c7?style=flat-square" /></a>
+  <a href="receipts/2026-12-06-b300-sxm6.json"><img alt="Throughput" src="https://img.shields.io/badge/C8192-173.3M%20cells%2Fs%20%C2%B7%2023.3%C2%A2-10b981?style=flat-square" /></a>
+  <a href="receipts/2026-12-06-b300-sxm6.json"><img alt="Oracle" src="https://img.shields.io/badge/mass%20error-0%20ppb%20EXACT-334155?style=flat-square" /></a>
+</p>
 
----
+<p>
+  <a href="#measured-results"><strong>Measured Results</strong></a> ·
+  <a href="#reproduce-in-under-60-seconds"><strong>Reproduce</strong></a> ·
+  <a href="#why-b300"><strong>Why B300</strong></a> ·
+  <a href="#solver-architecture"><strong>Solver Architecture</strong></a> ·
+  <a href="../../../README.md"><strong>All Demos</strong></a>
+</p>
 
-## Why This Workload Needs a B300
-
-Most GPU demos fit comfortably on a 24 GB consumer card. Scaling the cell resolution `N` of a global finite-volume solver exposes two hardware walls at once:
-
-1. **Quadratic VRAM scaling across every single-GPU tier:** `global-flood` maintains 75 resident grid planes (`56 × f64` + `19 × i32` = **524 bytes/cell**) across all 6 faces of the cubed sphere ($6(N+4)^2$ cells), allocated and initialized **100% on-device** (only **448 bytes** uploaded from host and **1,024 bytes** downloaded for verification).
-
-   | Rung (`N`) | Mean Earth Δx | Padded Cells | Peak FP64 VRAM | Single-GPU Tier |
-   | --- | ---: | ---: | ---: | --- |
-   | `C512` | 18.01 km | 1.60M | **0.84 GB** | Any GPU |
-   | `C1024` | 9.00 km | 6.34M | **3.32 GB** | Consumer 8–16 GB |
-   | `C2048` | 4.50 km | 25.26M | **13.24 GB** | L4 / RTX 4090 (24 GB) |
-   | `C4096` | 2.25 km | 100.86M | **52.85 GB** | Exceeds consumer GPUs (A100 / H100 80 GB) |
-   | `C6144` | 1.50 km | 226.79M | **118.84 GB** | Exceeds A100 / H100 80 GB (H200 / B200) |
-   | `C8192` | **1.13 km** | **403.05M** | **211.20 GB** | **Exceeds H200 (141 GB) & B200 (180 GB) → Single-card B300 (288 GB)** |
-
-2. **Native datacenter FP64 (`f64`):** Consumer/workstation GPUs throttle FP64 to 1/64×, and Apple Silicon Metal has no hardware `f64`. Reaching kilometer-scale global accuracy with **0 ppb mass conservation** requires true datacenter `f64` throughput and HBM3e bandwidth.
+</div>
 
 ---
 
-## Reproducing on RunPod (Under 60 Seconds Setup)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/vram-scaling-dark.svg" />
+  <source media="(prefers-color-scheme: light)" srcset="assets/vram-scaling-light.svg" />
+  <img alt="Measured single-GPU FP64 VRAM scaling of global-flood up to 211.20 GB on NVIDIA B300" src="assets/vram-scaling-light.svg" width="100%" />
+</picture>
 
-### 1. Start a RunPod B300 Pod
+> [!IMPORTANT]
+> **Point-in-time verified run (`2026-12-06`):** `NVIDIA B300 SXM6 AC` (`288.4 GB`, `SM 10.3`, driver `595.112.07`), `faber 1.31.0` (`faber-edge` `11d0bc0c580b`). Raw telemetry committed at [`receipts/2026-12-06-b300-sxm6.json`](receipts/2026-12-06-b300-sxm6.json).
 
-- **GPU:** `1× B300` (`NVIDIA B300 SXM6 AC`, 288 GB HBM3e, Secure or Community Cloud)
-- **Container Image:** `runpod/pytorch:1.0.2-cu1281-torch280-ubuntu2404` (RunPod's pre-cached Ubuntu 24.04 + CUDA 12.8 + SSH image for ~12 s boot; PyTorch and `nvcc` are unused)
-- **Container Disk:** `30 GB` (zero dataset downloads; binary is ~30 MB)
+## Measured Results
 
-### 2. Clone & Run
+- **Pod boot & setup:** `~12 s` RunPod pod ready + **`3.74 s`** download & SHA-256 verification of the ~30 MB Linux `faber` binary; driver JIT of all 25 PTX kernels to `SM 10.3` SASS took `~3.6 s` (**0 CPU kernel fallbacks**).
+- **Total sweep wall time:** `423.96 s` (`7m 04s`) across all 6 rungs (12 metered runs: `steps=10` and `steps=30` per rung).
+- **Actual RunPod cost:** `$9.29/hr` Secure Cloud → **`$1.09`** benchmark compute (**`$1.37`** total pod bill from create through confirmed teardown; `$0.82` compute at `$6.94/hr` Community Cloud).
 
-```bash
-git clone https://github.com/faberlang/demos.git
-cd demos/2026/12/b300-global-flood
-
-# Full single-card scaling ladder (C512 -> C8192, 0.84 GB -> 211.20 GB FP64 VRAM)
-./run.sh --preset full --hourly-rate 9.29
-```
-
-Running on a smaller GPU (e.g., 24 GB RTX 4090 or 80 GB H100) to compare tiers? Pass `--continue-on-oom` and the harness will automatically run every rung that fits and mark larger tiers as exceeding GPU VRAM:
-
-```bash
-./run.sh --preset full --continue-on-oom
-```
-
-Preview the exact memory plan with zero GPU execution:
-
-```bash
-./run.sh --preset full --dry-run
-```
-
-Run a fast local CPU sanity check (`C8`, `C16`):
-
-```bash
-./run.sh --preset smoke --device cpu --threads 4 --steps-lo 5 --steps-hi 10
-```
-
----
-
-## Measured Results (RunPod NVIDIA B300 SXM6 288 GB)
-
-Measured on **2026-12-06** (raw receipt: [`receipts/2026-12-06-b300-sxm6.json`](receipts/2026-12-06-b300-sxm6.json)):
-
-- **GPU:** `NVIDIA B300 SXM6 AC` (`268.6 GiB` / `288.4 GB` HBM3e, `SM 10.3`, driver `595.112.07`)
-- **Compiler:** `faber 1.31.0` (`faber-edge` commit `11d0bc0c580b`, direct `.fab` → PTX → driver JIT to `sm_103` SASS in ~3.6 s, **0 CPU kernel fallbacks**)
-- **Pod boot + binary setup:** `~12 s` RunPod pod ready + **`3.74 s`** download & SHA-256 verification of the prebuilt Linux binary
-- **Total sweep wall time:** `423.96 s` (`7m 04s`) across all 6 rungs (12 runs total: `steps=10` and `steps=30` per rung)
-- **Actual RunPod cost:** `$9.29/hr` Secure Cloud → **`$1.09`** benchmark compute (`$1.37` actual total pod bill from create through confirmed teardown; `$0.82` compute at `$6.94/hr` Community Cloud)
-
-| Rung | Mean Earth Δx | Cells | Peak FP64 VRAM | Host H2D / D2H | GPU ms/step | Throughput | Physics Oracle | 30-Step Wall | Run Cost (`$9.29/hr`) |
+| Rung | Mean Earth Δx | Cells (`6×(N+4)²`) | Peak FP64 VRAM | Host H2D / D2H | GPU ms/step | Throughput | Physics Oracle | 30-Step Wall | Run Cost (`$9.29/hr`) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- | ---: | ---: |
 | `C512` | 18.01 km | 1.60M | **0.84 GB** | 448 B / 1,024 B | **10.27 ms** | 155.5 Mcells/s | EXACT (0 ppb) | 17.52 s | 4.52¢ |
 | `C1024` | 9.00 km | 6.34M | **3.32 GB** | 448 B / 1,024 B | **38.27 ms** | 165.7 Mcells/s | EXACT (0 ppb) | 20.59 s | 5.31¢ |
@@ -85,23 +47,75 @@ Measured on **2026-12-06** (raw receipt: [`receipts/2026-12-06-b300-sxm6.json`](
 | `C6144` | 1.50 km | 226.79M | **118.84 GB** | 448 B / 1,024 B | **1,311.08 ms** | 173.0 Mcells/s | EXACT (0 ppb) | 54.57 s | 14.08¢ |
 | **`C8192`** | **1.13 km** | **403.05M** | **211.20 GB** | **448 B / 1,024 B** | **2,325.23 ms** | **173.3 Mcells/s** | **EXACT (0 ppb)** | **90.22 s** | **23.28¢** |
 
-**Key takeaways:**
-- **Flat throughput to 211 GB:** Steady-state throughput holds steady at **170–173.3M FP64 cell-steps/sec** all the way from `13.24 GB` (`C2048`) to `211.20 GB` (`C8192`)—a **252×** grid-size increase with zero memory-hierarchy cliff.
-- **Single-card frontier:** `C8192` (~1.13 km whole-Earth grid, 403M cells, **211.20 GB** FP64) exceeds A100/H100 (80 GB), H200 (141 GB), and B200 (180 GB), running cleanly on one B300 for **~23¢ per 30-step run**.
-- **Zero host-transfer bottleneck:** Every rung uploads **448 bytes** (the parameter block) and downloads **1,024 bytes** (clock + conservation stats); all 75 FP64/I32 grid planes allocate and initialize directly in B300 HBM3e.
+## Reproduce in Under 60 Seconds
 
----
+Start a RunPod `1× B300` pod using `runpod/pytorch:1.0.2-cu1281-torch280-ubuntu2404` (`30 GB` disk; PyTorch and `nvcc` are unused) and run:
 
-## What the Solver Computes
+```bash
+git clone https://github.com/faberlang/demos.git
+cd demos/2026/12/b300-global-flood
+./run.sh --preset full --hourly-rate 9.29
+```
 
-Every line of GPU compute in [`sim/src/`](sim/src/) is pure Faber source lowered directly to PTX:
+<details>
+<summary>Pod template spec, smaller-GPU mode, dry-run, and CLI options</summary>
 
-- **Grid & topology ([`sphere.fab`](sim/src/sphere.fab)):** Cubed-sphere gnomonic projection built on-device, bilinearly interpolated panel-edge ghost tables, and seam-face mirror tables.
-- **PDE step ([`kernels.fab`](sim/src/kernels.fab)):** Second-order finite-volume shallow-water solver with Audusse hydrostatic reconstruction, HLL Riemann fluxes, monotonized-central (van Leer) MUSCL slope limiting, two-stage SSP-RK2 time integration, Strang-split Coriolis rotation, and dynamic centrifugal potential updates.
-- **Device-resident clock & checks ([`main.fab`](sim/src/main.fab)):** Adaptive CFL time-step computed via on-device `reduce via max` with zero host synchronization between steps. Every run verifies sphere area error (`0 ppb`), initial/final water mass conservation (`0 ppb`), and every ghost cell and seam face (`48·N` and `24·N`).
+**RunPod template spec:** committed at [`runpod-template.json`](runpod-template.json) (`1× NVIDIA B300 SXM6 AC`, `30 GB` container disk, cached Ubuntu 24.04 + CUDA 12.8 + SSH image).
 
-## Methodology
+**Compare on a smaller GPU (RTX 4090 / A100 / H100):**
 
-- **2-point slope timing:** Each rung runs twice (`--steps-lo 10` and `--steps-hi 30`) so steady-state `GPU ms/step` cancels cold PTX compilation and on-device mesh initialization.
-- **Hardware-metered telemetry:** Every number is read directly from `faber run --stats-file` (`gpu_busy_ns`, `peak_allocated_bytes`, `uploaded_bytes`, `downloaded_bytes`, `cold_start.ptx_compile_ns`).
-- **Real cost accounting:** Cost per rung and total sweep cost are computed from measured wall-clock seconds (including binary download and verification) multiplied by the actual RunPod hourly rate.
+```bash
+./run.sh --preset full --continue-on-oom
+```
+
+**Preview the VRAM ladder without executing:**
+
+```bash
+./run.sh --preset full --dry-run
+```
+
+**Local CPU smoke check (`C8`, `C16`):**
+
+```bash
+./run.sh --preset smoke --device cpu --threads 4 --steps-lo 5 --steps-hi 10
+```
+
+| Flag | Default | Purpose |
+| --- | --- | --- |
+| `--preset <smoke\|quick\|full>` | `full` | `smoke` (`C8,C16`), `quick` (`C1024,C2048,C4096,C8192`), or `full` (`C512..C8192`) |
+| `--rungs <csv>` | — | Custom resolution list (e.g. `1024,4096,8192`) |
+| `--steps-lo` / `--steps-hi` | `10` / `30` | Two-point step counts for steady-state slope timing |
+| `--hourly-rate <usd>` | — | Cloud hourly rate for exact per-rung and sweep dollar accounting |
+| `--continue-on-oom` | `false` | Skip rungs exceeding detected GPU VRAM instead of exiting |
+
+</details>
+
+## Why B300
+
+- **Single-card 211 GB frontier:** `global-flood` maintains 75 resident grid planes (`56 × f64` + `19 × i32` = **524 B/cell**) across all 6 cubed-sphere faces. At `C8192` (~1.13 km global resolution), peak VRAM reaches **211.20 GB**—exceeding A100/H100 (80 GB), H200 (141 GB), and B200 (180 GB) on a single card.
+- **Flat throughput across a 252× grid ramp:** Steady-state throughput holds steady at **170–173.3M FP64 cell-steps/s** from `13.24 GB` (`C2048`) to `211.20 GB` (`C8192`).
+- **Native datacenter FP64:** Consumer GPUs throttle binary64 to 1/64× and Apple Metal has no hardware `f64`; B300 sustains full datacenter `f64` with `0 ppb` mass conservation.
+- **Zero host-transfer bottleneck:** Every rung uploads **448 bytes** (the parameter block) and downloads **1,024 bytes** (clock + conservation stats); all 75 grid planes allocate and initialize directly in HBM3e via `alloc_zeroed(u64)`.
+
+## Solver Architecture
+
+```mermaid
+flowchart LR
+    P["Host params (448 B)"] --> G["On-Device Cubed-Sphere Init (75 planes)"]
+    G --> S1["Strang Coriolis + SSP-RK2 Stage 1"]
+    S1 --> S2["SSP-RK2 Stage 2 + Strang Coriolis"]
+    S2 --> CFL["Device reduce via max (CFL clock)"]
+    CFL --> POT["Centrifugal Potential Update"]
+    POT -- "next step (zero host sync)" --> S1
+    POT --> R["Conservation Readback (1,024 B · 0 ppb)"]
+```
+
+<details>
+<summary>Physics modules and measurement methodology</summary>
+
+- **Grid & topology ([`sim/src/sphere.fab`](sim/src/sphere.fab)):** Cubed-sphere gnomonic projection built on-device, bilinearly interpolated panel-edge ghost tables, and seam-face mirror tables.
+- **PDE step ([`sim/src/kernels.fab`](sim/src/kernels.fab)):** Second-order finite-volume shallow-water solver with Audusse hydrostatic reconstruction, HLL Riemann fluxes, monotonized-central (van Leer) MUSCL limiting, two-stage SSP-RK2 integration, Strang-split Coriolis rotation, and dynamic centrifugal potential updates.
+- **2-point slope timing:** Each rung runs `steps=10` and `steps=30` and computes steady-state `GPU ms/step = (gpu_busy_ms(hi) - gpu_busy_ms(lo)) / (hi - lo)`, cancelling cold PTX JIT and on-device mesh initialization.
+- **Hardware metering:** All VRAM, transfer, launch, and timing values come directly from `faber run --stats-file`.
+
+</details>

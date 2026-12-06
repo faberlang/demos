@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 320" width="960" height="320" role="img" aria-label="Measured FP64 VRAM scaling of global-flood across GPU tiers up to 211.20 GB on NVIDIA B300">
+  <defs>
+    <clipPath id="vc-l">
+      <rect width="960" height="320" rx="14" />
+    </clipPath>
+    <linearGradient id="vc-bg-l" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fdfbf7" />
+      <stop offset="100%" stop-color="#f8fafc" />
+    </linearGradient>
+    <linearGradient id="bar-std-l" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#0369a1" />
+      <stop offset="100%" stop-color="#0284c7" />
+    </linearGradient>
+    <linearGradient id="bar-b300-l" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#b45309" />
+      <stop offset="55%" stop-color="#d97706" />
+      <stop offset="100%" stop-color="#059669" />
+    </linearGradient>
+  </defs>
+
+  <g clip-path="url(#vc-l)">
+    <rect width="960" height="320" fill="url(#vc-bg-l)" />
+    <rect x="0.75" y="0.75" width="958.5" height="318.5" rx="13.5" fill="none" stroke="#cbd5e1" stroke-width="1.2" />
+
+    <text x="28" y="34" fill="#0f172a" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="16" font-weight="700">Single-GPU FP64 VRAM Scaling — global-flood (NVIDIA B300 SXM6 · SM 10.3)</text>
+    <text x="28" y="54" fill="#475569" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11">448 B H2D / 1,024 B D2H · 0 ppb mass conservation · 173.3M FP64 cell-steps/s at C8192 (23.28¢/run)</text>
+
+    <line x1="210" y1="74" x2="210" y2="278" stroke="#94a3b8" stroke-width="1" stroke-dasharray="4 4" />
+    <text x="210" y="296" text-anchor="middle" fill="#475569" font-family="ui-monospace, Menlo, monospace" font-size="9.5">24 GB</text>
+    <text x="210" y="309" text-anchor="middle" fill="#64748b" font-family="ui-monospace, Menlo, monospace" font-size="8.8">4090 / L4</text>
+
+    <line x1="350" y1="74" x2="350" y2="278" stroke="#94a3b8" stroke-width="1" stroke-dasharray="4 4" />
+    <text x="350" y="296" text-anchor="middle" fill="#475569" font-family="ui-monospace, Menlo, monospace" font-size="9.5">80 GB</text>
+    <text x="350" y="309" text-anchor="middle" fill="#64748b" font-family="ui-monospace, Menlo, monospace" font-size="8.8">A100 / H100</text>
+
+    <line x1="502.5" y1="74" x2="502.5" y2="278" stroke="#94a3b8" stroke-width="1" stroke-dasharray="4 4" />
+    <text x="502.5" y="296" text-anchor="middle" fill="#475569" font-family="ui-monospace, Menlo, monospace" font-size="9.5">141 GB</text>
+    <text x="502.5" y="309" text-anchor="middle" fill="#64748b" font-family="ui-monospace, Menlo, monospace" font-size="8.8">H200</text>
+
+    <line x1="600" y1="74" x2="600" y2="278" stroke="#d97706" stroke-opacity="0.7" stroke-width="1.2" stroke-dasharray="4 4" />
+    <text x="600" y="296" text-anchor="middle" fill="#b45309" font-family="ui-monospace, Menlo, monospace" font-size="9.5">180 GB</text>
+    <text x="600" y="309" text-anchor="middle" fill="#92400e" font-family="ui-monospace, Menlo, monospace" font-size="8.8">B200 ceiling</text>
+
+    <line x1="870" y1="74" x2="870" y2="278" stroke="#059669" stroke-opacity="0.8" stroke-width="1.4" />
+    <text x="870" y="296" text-anchor="middle" fill="#047857" font-family="ui-monospace, Menlo, monospace" font-size="9.8" font-weight="700">288 GB</text>
+    <text x="870" y="309" text-anchor="middle" fill="#059669" font-family="ui-monospace, Menlo, monospace" font-size="8.8">B300 HBM3e</text>
+
+    <line x1="150" y1="74" x2="150" y2="278" stroke="#94a3b8" stroke-width="1.2" />
+
+    <text x="140" y="97" text-anchor="end" fill="#1e293b" font-family="ui-monospace, Menlo, monospace" font-size="11.5" font-weight="700">C512</text>
+    <text x="72" y="97" text-anchor="end" fill="#64748b" font-family="ui-monospace, Menlo, monospace" font-size="10">18.0 km</text>
+    <rect x="150" y="82" width="4" height="22" rx="3" fill="url(#bar-std-l)" />
+    <text x="162" y="97" fill="#334155" font-family="ui-monospace, Menlo, monospace" font-size="10.5">0.84 GB · 155.5 Mcells/s · 4.5¢</text>
+
+    <text x="140" y="130" text-anchor="end" fill="#1e293b" font-family="ui-monospace, Menlo, monospace" font-size="11.5" font-weight="700">C1024</text>
+    <text x="72" y="130" text-anchor="end" fill="#64748b" font-family="ui-monospace, Menlo, monospace" font-size="10">9.0 km</text>
+    <rect x="150" y="115" width="9" height="22" rx="3" fill="url(#bar-std-l)" />
+    <text x="167" y="130" fill="#334155" font-family="ui-monospace, Menlo, monospace" font-size="10.5">3.32 GB · 165.7 Mcells/s · 5.3¢</text>
+
+    <text x="140" y="163" text-anchor="end" fill="#1e293b" font-family="ui-monospace, Menlo, monospace" font-size="11.5" font-weight="700">C2048</text>
+    <text x="72" y="163" text-anchor="end" fill="#64748b" font-family="ui-monospace, Menlo, monospace" font-size="10">4.5 km</text>
+    <rect x="150" y="148" width="33" height="22" rx="4" fill="url(#bar-std-l)" />
+    <text x="191" y="163" fill="#334155" font-family="ui-monospace, Menlo, monospace" font-size="10.5">13.24 GB · 170.1 Mcells/s · 6.2¢</text>
+
+    <text x="140" y="196" text-anchor="end" fill="#0f172a" font-family="ui-monospace, Menlo, monospace" font-size="11.5" font-weight="700">C4096</text>
+    <text x="72" y="196" text-anchor="end" fill="#475569" font-family="ui-monospace, Menlo, monospace" font-size="10">2.25 km</text>
+    <rect x="150" y="181" width="132" height="22" rx="4" fill="url(#bar-std-l)" />
+    <text x="290" y="196" fill="#0f172a" font-family="ui-monospace, Menlo, monospace" font-size="10.5">52.85 GB · 172.2 Mcells/s · 9.9¢</text>
+
+    <text x="140" y="229" text-anchor="end" fill="#0f172a" font-family="ui-monospace, Menlo, monospace" font-size="11.5" font-weight="700">C6144</text>
+    <text x="72" y="229" text-anchor="end" fill="#475569" font-family="ui-monospace, Menlo, monospace" font-size="10">1.50 km</text>
+    <rect x="150" y="214" width="297" height="22" rx="4" fill="url(#bar-std-l)" />
+    <text x="455" y="229" fill="#0f172a" font-family="ui-monospace, Menlo, monospace" font-size="10.5">118.84 GB · 173.0 Mcells/s · 14.1¢</text>
+
+    <text x="140" y="263" text-anchor="end" fill="#92400e" font-family="ui-monospace, Menlo, monospace" font-size="12" font-weight="800">C8192</text>
+    <text x="72" y="263" text-anchor="end" fill="#047857" font-family="ui-monospace, Menlo, monospace" font-size="10" font-weight="700">1.13 km</text>
+    <rect x="150" y="247" width="528" height="24" rx="5" fill="url(#bar-b300-l)" />
+    <text x="686" y="263" fill="#0f172a" font-family="ui-monospace, Menlo, monospace" font-size="9.8" font-weight="700">211.2 GB · 173.3M/s · 23.3¢</text>
+  </g>
+</svg>
