@@ -4,7 +4,8 @@ locale = "en"
 +++ faber
 # The `+++ toml` header above must stay on line 1 (with `locale = "en"` selecting English diagnostics), followed by the `+++ faber` source body.
 # Run global-flood with optional STEPS and N; defaults are 100 and N=8 (C8).
-# The 24-hour flip profile spans 6000 seconds at initially 60-second steps.
+# The flip profile is configured for 24 hours. The default run takes 100 steps,
+# starting at 60 seconds per step; changing step size means elapsed time varies.
 # params supplies constants, sphere geometry and seam/ghost tables, terrain the
 # aquaplanet, and kernels device calculations. Reports cover grid checks,
 # conservation, CFL timing, final time and mass.
