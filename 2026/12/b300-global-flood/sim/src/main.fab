@@ -2,26 +2,25 @@
 locale = "en"
 
 +++ faber
-# Global flood: the corpus-size run.
-#
-#   faber run simulations/global-flood                  (cpu, threaded)
+# This entry point runs the global-flood aquaplanet simulation. Examples:
+#   faber run simulations/global-flood
 #   faber run --device cpu --threads 4 simulations/global-flood
 #   faber run --device cuda simulations/global-flood -- [STEPS [N]]
 #   faber run --device interpreter simulations/global-flood
-#
-# Optional positional arguments override STEPS (default 100) and cubed-sphere
-# face resolution N (default 8 -> C8; e.g. 16, 32, 64).
-#
-# The full launch graph (PLAN.md): the grid, tables and aquaplanet are
-# built on the device, the state starts at rest, and the solve loop runs
-# two SSP-RK2 stages per step -- fluxes once per stage into the face
-# planes, rhs_x / rhs_y / combine for the stage, the CFL signal from the
-# finished step -- for STEPS steps (the default 24 h flip barely starts
-# in them: 100 steps cover 6000 s of its onset at the 60 s dt cap). The
-# centrifugal potential refreshes the effective bed and sills every step,
-# after the kinematics. Every printed number is
-# quantized and checked against the independent binary64 reference in
-# `reference/` on both devices.
+# STEPS defaults to 100 and N to params.CORPUS_N (8, a C8 cubed sphere).
+# The parameter block selects the 24-hour flip profile; 100 default steps span
+# 6000 seconds, initially capped at 60-second timesteps. params supplies
+# constants; sphere builds geometry and seam/ghost tables, terrain constructs
+# the aquaplanet, and kernels performs device calculations. Reports include
+# grid checks, conservation, CFL timing, and final time and mass.
+# A Faber file uses section headers: +++ toml is configuration and +++ faber
+# begins executable source; locale selects diagnostic language. Compile-time
+# constants use =, runtime assignment uses ←. Types precede names in let
+# (immutable) and mut (mutable) declarations. ≻ and ≺ mean greater and less.
+# ↦ converts values and ⊥ supplies a fallback. Runtime size witnesses define
+# tensor extents, and {} zero-initializes tensors; ↤ builds from listed values.
+# do device runs device work and catch handles its failure. Exclusive iteration
+# visits each requested step once. § in print templates marks inserted values.
 
 import from "norma:process"
 
@@ -68,7 +67,9 @@ main args args {
     let size C ← p
     let tensor<f64, [32]> prm ← params.parameter_block(n, params.flip_profile(params.FLIP_DURATION_HOURS)) ↦ tensor<f64, [32]>
 
-    # --- Geometry and tables -------------------------------------------------
+    # Geometry tables hold normals, areas, edge directions and lengths. Rows
+    # concatenate six cubed-sphere faces; columns include interior cells and
+    # edge ghosts. Tables connect neighbours across each seam.
     mut tensor<f64, [size R, size C]> nx ← tensor<f64, [size R, size C]> {}
     mut tensor<f64, [size R, size C]> ny ← tensor<f64, [size R, size C]> {}
     mut tensor<f64, [size R, size C]> nz ← tensor<f64, [size R, size C]> {}
@@ -98,7 +99,8 @@ main args args {
     mut tensor<i32, [size R, size C]> nS_row ← tensor<i32, [size R, size C]> {}
     mut tensor<i32, [size R, size C]> nN_row ← tensor<i32, [size R, size C]> {}
 
-    # --- Terrain: the corpus-size aquaplanet -----------------------------------
+    # This flat aquaplanet has uniform depth, no land relief and open edges.
+    # Ghost-filled static bed and sill feed the evolving effective bed and sills.
     let tensor<f64, [8]> recipe ↤ [params.AQUA_DEPTH ↦ f64, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
     mut tensor<f64, [size R, size C]> bed_raw ← tensor<f64, [size R, size C]> {}
     mut tensor<f64, [size R, size C]> bed_static ← tensor<f64, [size R, size C]> {}
@@ -110,7 +112,8 @@ main args args {
     mut tensor<f64, [size R, size C]> sill_y ← tensor<f64, [size R, size C]> {}
     mut tensor<f64, [size R, size C]> open_y ← tensor<f64, [size R, size C]> {}
 
-    # --- State (three buffers), fluxes, rhs, clock, diagnostics ---------------
+    # ha, hb and hc are state buffers, each with depth and three momentum planes.
+    # Other planes hold fluxes, rhs, interpolation, clock and diagnostic scratch.
     mut tensor<f64, [size R, size C]> ha ← tensor<f64, [size R, size C]> {}
     mut tensor<f64, [size R, size C]> hax ← tensor<f64, [size R, size C]> {}
     mut tensor<f64, [size R, size C]> hay ← tensor<f64, [size R, size C]> {}
@@ -180,32 +183,35 @@ main args args {
         process.exit_process(1)
     }
 
+    # Save initial diagnostics and CFL values for the first host report.
     let list<f64> ck0 ← clock.flatten()
     let list<f64> st0 ← stats.flatten()
 
-    # --- The solve loop: Strang splitting per step -- half the Coriolis
-    # rotation before the two SSP-RK2 stages and half after (combine in
-    # rotation mode). Fixed buffer roles: ha carries the step's start and
-    # finish, hb is the rotated start (u0) and the stage-2 base, hc the
-    # stage-2 output; no call ever takes one tensor in two slots, so no
-    # GF14 copies. The readback happens once, after the loop.
+    # Initial diagnostics capture area, mass, edge-ghost and seam checks, plus
+    # the initial CFL rate and timestep. Per step the
+    # launch graph rotates ha into hb by a Coriolis half-step, computes fluxes
+    # and rhs from hb, then combines into ha for SSP-RK2 stage one. Fluxes and
+    # rhs from ha feed stage two into hc; a second half-rotation writes hc back
+    # to ha. The finished state sets the CFL rate, advances the clock, updates
+    # kinematics, then refreshes effective bed and sills from potential. This
+    # sequence repeats inside the device loop; readback occurs after it ends.
     do device {
         for exclusive steps {
-            # Strang pre-half: hb = R(dt/2, Omega_start) ha (mode 2).
+            # Rotate the starting state ha by half a Coriolis step into hb.
             kernels.combine(prm, clock, 2, kind, dr_r0, dr_r1, dr_c0, dr_c1, wtx, wty, area, nx, ny, nz, x_mass, x_rx, x_ry, x_rz, ha, hax, hay, haz, hc, hcx, hcy, hcz, mut hb, mut hbx, mut hby, mut hbz)
-            # First stage on the rotated state (u0 = hb): u1 -> ha (mode 0).
+            # Stage one computes fluxes and rhs from hb and writes the update to ha.
             kernels.flux_x(prm, hb, hbx, hby, hbz, bed, sill_x, open_x, xn_x, xn_y, xn_z, x_len, mut xfm, mut xfqx, mut xfqy, mut xfqz, mut xpl, mut xpr)
             kernels.flux_y(prm, hb, hbx, hby, hbz, bed, sill_y, open_y, yn_x, yn_y, yn_z, y_len, mut yfm, mut yfqx, mut yfqy, mut yfqz, mut ypl, mut ypr)
             kernels.rhs_x(prm, hb, bed, src_row, src_col, fe_col, nW_col, nE_col, mx_row, mx_col, mx_code, xn_x, xn_y, xn_z, x_len, xfm, xfqx, xfqy, xfqz, xpl, xpr, yfm, yfqx, yfqy, yfqz, mut x_mass, mut x_rx, mut x_ry, mut x_rz)
             kernels.rhs_y(prm, hb, bed, src_row, src_col, fn_row, nS_row, nN_row, my_row, my_col, my_code, yn_x, yn_y, yn_z, y_len, yfm, yfqx, yfqy, yfqz, ypl, ypr, xfm, xfqx, xfqy, xfqz, mut x_mass, mut x_rx, mut x_ry, mut x_rz)
             kernels.combine(prm, clock, 0, kind, dr_r0, dr_r1, dr_c0, dr_c1, wtx, wty, area, nx, ny, nz, x_mass, x_rx, x_ry, x_rz, hc, hcx, hcy, hcz, hb, hbx, hby, hbz, mut ha, mut hax, mut hay, mut haz)
-            # Second stage on u1: u2 -> hc (mode 1).
+            # Stage two uses ha and writes its result into hc.
             kernels.flux_x(prm, ha, hax, hay, haz, bed, sill_x, open_x, xn_x, xn_y, xn_z, x_len, mut xfm, mut xfqx, mut xfqy, mut xfqz, mut xpl, mut xpr)
             kernels.flux_y(prm, ha, hax, hay, haz, bed, sill_y, open_y, yn_x, yn_y, yn_z, y_len, mut yfm, mut yfqx, mut yfqy, mut yfqz, mut ypl, mut ypr)
             kernels.rhs_x(prm, ha, bed, src_row, src_col, fe_col, nW_col, nE_col, mx_row, mx_col, mx_code, xn_x, xn_y, xn_z, x_len, xfm, xfqx, xfqy, xfqz, xpl, xpr, yfm, yfqx, yfqy, yfqz, mut x_mass, mut x_rx, mut x_ry, mut x_rz)
             kernels.rhs_y(prm, ha, bed, src_row, src_col, fn_row, nS_row, nN_row, my_row, my_col, my_code, yn_x, yn_y, yn_z, y_len, yfm, yfqx, yfqy, yfqz, ypl, ypr, xfm, xfqx, xfqy, xfqz, mut x_mass, mut x_rx, mut x_ry, mut x_rz)
             kernels.combine(prm, clock, 1, kind, dr_r0, dr_r1, dr_c0, dr_c1, wtx, wty, area, nx, ny, nz, x_mass, x_rx, x_ry, x_rz, hb, hbx, hby, hbz, ha, hax, hay, haz, mut hc, mut hcx, mut hcy, mut hcz)
-            # Strang post-half: ha = R(dt/2, Omega_end) hc (mode 3).
+            # Rotate hc by the second half-step, returning the completed state to ha.
             kernels.combine(prm, clock, 3, kind, dr_r0, dr_r1, dr_c0, dr_c1, wtx, wty, area, nx, ny, nz, x_mass, x_rx, x_ry, x_rz, hc, hcx, hcy, hcz, hb, hbx, hby, hbz, mut ha, mut hax, mut hay, mut haz)
             kernels.cell_rate(prm, ha, hax, hay, haz, inv_ds, mut scratch)
             kernels.wave_speed(scratch, mut clock)
@@ -219,7 +225,9 @@ main args args {
         process.exit_process(1)
     }
 
-    # --- Report (host): quantized against the reference ------------------------
+    # Initial area/mass and edge-ghost/seam checks were saved before stepping.
+    # After the loop, device reductions recompute final area-weighted mass and
+    # CFL rate; flattened readback supplies final time and mass reporting.
     let list<f64> st ← st0
     let list<f64> ck ← ck0
     let f64 radius ← params.EARTH_RADIUS ↦ f64
