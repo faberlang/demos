@@ -2,14 +2,15 @@
 locale = "en"
 
 +++ faber
-# Global flood: the solver kernels still to be written, as the contract.
+# This module currently has no declarations or executable solver. The
+# implemented device kernels, including `potential`, live in `kernels.fab`.
 #
-# Bodiless `@ unstable` declarations: any call is SEM017 until a body is
-# written. Nothing imports this module yet: a bodiless kernel in an imported
-# module fails the package's device analysis (PKG001 nucleum_fragment_effect).
-# Write a kernel, move it into kernels.fab, and call it from the launch graph
-# (PLAN.md). The CONTRACT block at the top of kernels.fab governs every one.
+# On first encounter, `+++ toml` begins module metadata; `locale` selects the
+# language for Faber's user-facing messages. `+++ faber` begins this module's
+# Faber content. Here that content is only this guide: no solver syntax or
+# behavior is defined in this file.
 #
-# Empty as of work unit 7: `potential` moved into kernels.fab (the flip part
-# of the centrifugal potential over g, cells and sills, source-shifted reads
-# for seam consistency).
+# The simulation uses cubed-sphere faces. Edge ghosts connect neighboring
+# faces, and seams share face data. The kernels update the bed and sill
+# elevations, including the centrifugal-potential contribution, while
+# respecting those connections. See `kernels.fab` for the implementation.
