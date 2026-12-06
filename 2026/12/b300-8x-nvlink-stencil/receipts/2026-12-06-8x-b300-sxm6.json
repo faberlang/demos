@@ -1,0 +1,1784 @@
+{
+  "schema_version": 1,
+  "demo": "2026/12/b300-8x-nvlink-stencil",
+  "timestamp_utc": "2026-12-06T12:35:47Z",
+  "device": "cuda",
+  "gpus": [
+    {
+      "index": 0,
+      "name": "NVIDIA B300 SXM6 PC",
+      "memory_total_mib": 275040,
+      "memory_total_gb": 288.4,
+      "driver_version": "595.112.07",
+      "compute_cap": "10.3"
+    },
+    {
+      "index": 1,
+      "name": "NVIDIA B300 SXM6 PC",
+      "memory_total_mib": 275040,
+      "memory_total_gb": 288.4,
+      "driver_version": "595.112.07",
+      "compute_cap": "10.3"
+    },
+    {
+      "index": 2,
+      "name": "NVIDIA B300 SXM6 PC",
+      "memory_total_mib": 275040,
+      "memory_total_gb": 288.4,
+      "driver_version": "595.112.07",
+      "compute_cap": "10.3"
+    },
+    {
+      "index": 3,
+      "name": "NVIDIA B300 SXM6 PC",
+      "memory_total_mib": 275040,
+      "memory_total_gb": 288.4,
+      "driver_version": "595.112.07",
+      "compute_cap": "10.3"
+    },
+    {
+      "index": 4,
+      "name": "NVIDIA B300 SXM6 PC",
+      "memory_total_mib": 275040,
+      "memory_total_gb": 288.4,
+      "driver_version": "595.112.07",
+      "compute_cap": "10.3"
+    },
+    {
+      "index": 5,
+      "name": "NVIDIA B300 SXM6 PC",
+      "memory_total_mib": 275040,
+      "memory_total_gb": 288.4,
+      "driver_version": "595.112.07",
+      "compute_cap": "10.3"
+    },
+    {
+      "index": 6,
+      "name": "NVIDIA B300 SXM6 PC",
+      "memory_total_mib": 275040,
+      "memory_total_gb": 288.4,
+      "driver_version": "595.112.07",
+      "compute_cap": "10.3"
+    },
+    {
+      "index": 7,
+      "name": "NVIDIA B300 SXM6 PC",
+      "memory_total_mib": 275040,
+      "memory_total_gb": 288.4,
+      "driver_version": "595.112.07",
+      "compute_cap": "10.3"
+    }
+  ],
+  "rows": 32760,
+  "cols": 65536,
+  "steps_lo": 20,
+  "steps_hi": 120,
+  "faber": {
+    "source": "github-releases",
+    "release_tag": "faber-edge",
+    "triple": "x86_64-unknown-linux-gnu",
+    "edge_sha": "11d0bc0c580b0b8b2eaeb111e0e84391d3a4fc74",
+    "edge_built_at": "2026-12-06T12:12:58Z",
+    "archive": "faber-v1.31.0-x86_64-unknown-linux-gnu.tar.gz",
+    "archive_sha256": "6c1afabd27711f1d1eaa5afd0ca08a1a5da7c27482376d11147842518695a955",
+    "version": "faber 1.31.0",
+    "setup_s": 1.204
+  },
+  "faber_commit": "11d0bc0c580b0b8b2eaeb111e0e84391d3a4fc74",
+  "hourly_rate_usd": 74.32,
+  "total_wall_s": 123.35,
+  "runs": [
+    {
+      "partitions": 1,
+      "status": "ok",
+      "slope_exec_ms_per_step": 21.422,
+      "slope_gpu_ms_per_step": 21.492,
+      "speedup_vs_1x": 1.0,
+      "eff_bw_tbs": 1.604,
+      "gcells_per_s": 100.22,
+      "peer_transfers": 0,
+      "peer_bytes": 0,
+      "seam_checks": 21,
+      "max_err": 0.0,
+      "hi_wall_s": 8.4115,
+      "lo": {
+        "partitions": 1,
+        "steps": 20,
+        "rc": 0,
+        "wall_s": 6.4831,
+        "execution_ms": 463.086,
+        "gpu_busy_ms": 447.043,
+        "peak_allocated_bytes": 34352398344,
+        "peer_transfers": 0,
+        "peer_bytes": 0,
+        "span_raw": {},
+        "seam_checks": 21,
+        "mismatches": 0,
+        "max_err": 0.0,
+        "faber_commit": "11d0bc0c580b0b8b2eaeb111e0e84391d3a4fc74",
+        "error_note": ""
+      },
+      "hi": {
+        "partitions": 1,
+        "steps": 120,
+        "rc": 0,
+        "wall_s": 8.4115,
+        "execution_ms": 2605.309,
+        "gpu_busy_ms": 2596.2,
+        "peak_allocated_bytes": 34352398344,
+        "peer_transfers": 0,
+        "peer_bytes": 0,
+        "span_raw": {},
+        "seam_checks": 21,
+        "mismatches": 0,
+        "max_err": 0.0,
+        "faber_commit": "11d0bc0c580b0b8b2eaeb111e0e84391d3a4fc74",
+        "error_note": ""
+      }
+    },
+    {
+      "partitions": 2,
+      "status": "ok",
+      "slope_exec_ms_per_step": 32.885,
+      "slope_gpu_ms_per_step": 0.0,
+      "speedup_vs_1x": 0.65,
+      "eff_bw_tbs": 1.045,
+      "gcells_per_s": 65.29,
+      "peer_transfers": 243,
+      "peer_bytes": 2078256662416,
+      "seam_checks": 21,
+      "max_err": 0.0,
+      "hi_wall_s": 14.0396,
+      "lo": {
+        "partitions": 2,
+        "steps": 20,
+        "rc": 0,
+        "wall_s": 11.1524,
+        "execution_ms": 4859.469,
+        "gpu_busy_ms": 0.0,
+        "peak_allocated_bytes": 68704796736,
+        "peer_transfers": 43,
+        "peer_bytes": 360689172816,
+        "span_raw": {
+          "partitions": 2,
+          "moved_bytes": 360689172816,
+          "transfers": 43,
+          "replica_write_bytes": 34352398336,
+          "split_launches": 21,
+          "replicated_launches": 0,
+          "first_launches": 0,
+          "peer_bytes": 360689172480,
+          "host_staged_bytes": 336,
+          "links": [
+            {
+              "from": 0,
+              "to": 1,
+              "class": "peer",
+              "transfers": 21,
+              "bytes": 180344586240
+            },
+            {
+              "from": 1,
+              "to": 0,
+              "class": "peer",
+              "transfers": 22,
+              "bytes": 180344586576
+            }
+          ],
+          "peer": {
+            "copies": 42,
+            "bytes": 360689172480,
+            "timed": 0,
+            "dependency_us": 0,
+            "max_dependency_us": 0
+          },
+          "syncs": [
+            {
+              "kind": "own-write-gather",
+              "count": 42,
+              "bytes": 360689172480,
+              "peer_bytes": 360689172480,
+              "blocked_ns": 386402
+            },
+            {
+              "kind": "fault-combine",
+              "count": 1,
+              "bytes": 336,
+              "blocked_ns": 41219
+            }
+          ],
+          "capacity": {
+            "sum_budget": 517357869462,
+            "min_budget": 258678934731,
+            "replicated_bytes": 0,
+            "slab_bytes": 0,
+            "peak_per_partition": [
+              34352398368,
+              34352398368
+            ]
+          },
+          "entries": [
+            {
+              "entry": "kir_k3",
+              "split_launches": 1,
+              "replicated_launches": 0,
+              "first_launches": 0,
+              "source": "init_checker",
+              "syncs": [
+                {
+                  "kind": "own-write-gather",
+                  "count": 2,
+                  "bytes": 17175674880,
+                  "peer_bytes": 17175674880,
+                  "blocked_ns": 63699
+                },
+                {
+                  "kind": "fault-combine",
+                  "count": 1,
+                  "bytes": 336,
+                  "blocked_ns": 41219
+                }
+              ]
+            },
+            {
+              "entry": "kir_k4",
+              "split_launches": 20,
+              "replicated_launches": 0,
+              "first_launches": 0,
+              "source": "step_diffuse",
+              "syncs": [
+                {
+                  "kind": "own-write-gather",
+                  "count": 40,
+                  "bytes": 343513497600,
+                  "peer_bytes": 343513497600,
+                  "blocked_ns": 322703
+                }
+              ]
+            }
+          ]
+        },
+        "seam_checks": 21,
+        "mismatches": 0,
+        "max_err": 0.0,
+        "faber_commit": "11d0bc0c580b0b8b2eaeb111e0e84391d3a4fc74",
+        "error_note": ""
+      },
+      "hi": {
+        "partitions": 2,
+        "steps": 120,
+        "rc": 0,
+        "wall_s": 14.0396,
+        "execution_ms": 8147.969,
+        "gpu_busy_ms": 0.0,
+        "peak_allocated_bytes": 68704796736,
+        "peer_transfers": 243,
+        "peer_bytes": 2078256662416,
+        "span_raw": {
+          "partitions": 2,
+          "moved_bytes": 2078256662416,
+          "transfers": 243,
+          "replica_write_bytes": 34352398336,
+          "split_launches": 121,
+          "replicated_launches": 0,
+          "first_launches": 0,
+          "peer_bytes": 2078256660480,
+          "host_staged_bytes": 1936,
+          "links": [
+            {
+              "from": 0,
+              "to": 1,
+              "class": "peer",
+              "transfers": 121,
+              "bytes": 1039128330240
+            },
+            {
+              "from": 1,
+              "to": 0,
+              "class": "peer",
+              "transfers": 122,
+              "bytes": 1039128332176
+            }
+          ],
+          "peer": {
+            "copies": 242,
+            "bytes": 2078256660480,
+            "timed": 0,
+            "dependency_us": 0,
+            "max_dependency_us": 0
+          },
+          "syncs": [
+            {
+              "kind": "own-write-gather",
+              "count": 242,
+              "bytes": 2078256660480,
+              "peer_bytes": 2078256660480,
+              "blocked_ns": 1901484
+            },
+            {
+              "kind": "fault-combine",
+              "count": 1,
+              "bytes": 1936,
+              "blocked_ns": 72878
+            }
+          ],
+          "capacity": {
+            "sum_budget": 517357869462,
+            "min_budget": 258678934731,
+            "replicated_bytes": 0,
+            "slab_bytes": 0,
+            "peak_per_partition": [
+              34352398368,
+              34352398368
+            ]
+          },
+          "entries": [
+            {
+              "entry": "kir_k3",
+              "split_launches": 1,
+              "replicated_launches": 0,
+              "first_launches": 0,
+              "source": "init_checker",
+              "syncs": [
+                {
+                  "kind": "own-write-gather",
+                  "count": 2,
+                  "bytes": 17175674880,
+                  "peer_bytes": 17175674880,
+                  "blocked_ns": 59479
+                },
+                {
+                  "kind": "fault-combine",
+                  "count": 1,
+                  "bytes": 1936,
+                  "blocked_ns": 72878
+                }
+              ]
+            },
+            {
+              "entry": "kir_k4",
+              "split_launches": 120,
+              "replicated_launches": 0,
+              "first_launches": 0,
+              "source": "step_diffuse",
+              "syncs": [
+                {
+                  "kind": "own-write-gather",
+                  "count": 240,
+                  "bytes": 2061080985600,
+                  "peer_bytes": 2061080985600,
+                  "blocked_ns": 1842005
+                }
+              ]
+            }
+          ]
+        },
+        "seam_checks": 21,
+        "mismatches": 0,
+        "max_err": 0.0,
+        "faber_commit": "11d0bc0c580b0b8b2eaeb111e0e84391d3a4fc74",
+        "error_note": ""
+      }
+    },
+    {
+      "partitions": 4,
+      "status": "ok",
+      "slope_exec_ms_per_step": 66.153,
+      "slope_gpu_ms_per_step": 0.0,
+      "speedup_vs_1x": 0.32,
+      "eff_bw_tbs": 0.519,
+      "gcells_per_s": 32.45,
+      "peer_transfers": 1455,
+      "peer_bytes": 6234769987248,
+      "seam_checks": 21,
+      "max_err": 0.0,
+      "hi_wall_s": 19.5124,
+      "lo": {
+        "partitions": 4,
+        "steps": 20,
+        "rc": 0,
+        "wall_s": 13.3366,
+        "execution_ms": 7026.179,
+        "gpu_busy_ms": 0.0,
+        "peak_allocated_bytes": 137409593472,
+        "peer_transfers": 255,
+        "peer_bytes": 1082067518448,
+        "span_raw": {
+          "partitions": 4,
+          "moved_bytes": 1082067518448,
+          "transfers": 255,
+          "replica_write_bytes": 103057195008,
+          "split_launches": 21,
+          "replicated_launches": 0,
+          "first_launches": 0,
+          "peer_bytes": 1082067517440,
+          "host_staged_bytes": 1008,
+          "links": [
+            {
+              "from": 0,
+              "to": 1,
+              "class": "peer",
+              "transfers": 21,
+              "bytes": 90172293120
+            },
+            {
+              "from": 0,
+              "to": 2,
+              "class": "peer",
+              "transfers": 21,
+              "bytes": 90172293120
+            },
+            {
+              "from": 0,
+              "to": 3,
+              "class": "peer",
+              "transfers": 21,
+              "bytes": 90172293120
+            },
+            {
+              "from": 1,
+              "to": 0,
+              "class": "peer",
+              "transfers": 22,
+              "bytes": 90172293456
+            },
+            {
+              "from": 1,
+              "to": 2,
+              "class": "peer",
+              "transfers": 21,
+              "bytes": 90172293120
+            },
+            {
+              "from": 1,
+              "to": 3,
+              "class": "peer",
+              "transfers": 21,
+              "bytes": 90172293120
+            },
+            {
+              "from": 2,
+              "to": 0,
+              "class": "peer",
+              "transfers": 22,
+              "bytes": 90172293456
+            },
+            {
+              "from": 2,
+              "to": 1,
+              "class": "peer",
+              "transfers": 21,
+              "bytes": 90172293120
+            },
+            {
+              "from": 2,
+              "to": 3,
+              "class": "peer",
+              "transfers": 21,
+              "bytes": 90172293120
+            },
+            {
+              "from": 3,
+              "to": 0,
+              "class": "peer",
+              "transfers": 22,
+              "bytes": 90172293456
+            },
+            {
+              "from": 3,
+              "to": 1,
+              "class": "peer",
+              "transfers": 21,
+              "bytes": 90172293120
+            },
+            {
+              "from": 3,
+              "to": 2,
+              "class": "peer",
+              "transfers": 21,
+              "bytes": 90172293120
+            }
+          ],
+          "peer": {
+            "copies": 252,
+            "bytes": 1082067517440,
+            "timed": 0,
+            "dependency_us": 0,
+            "max_dependency_us": 0
+          },
+          "syncs": [
+            {
+              "kind": "own-write-gather",
+              "count": 252,
+              "bytes": 1082067517440,
+              "peer_bytes": 1082067517440,
+              "blocked_ns": 1916288
+            },
+            {
+              "kind": "fault-combine",
+              "count": 3,
+              "bytes": 1008,
+              "blocked_ns": 81609
+            }
+          ],
+          "capacity": {
+            "sum_budget": 1034715738924,
+            "min_budget": 258678934731,
+            "replicated_bytes": 0,
+            "slab_bytes": 0,
+            "peak_per_partition": [
+              34352398368,
+              34352398368,
+              34352398368,
+              34352398368
+            ]
+          },
+          "entries": [
+            {
+              "entry": "kir_k3",
+              "split_launches": 1,
+              "replicated_launches": 0,
+              "first_launches": 0,
+              "source": "init_checker",
+              "syncs": [
+                {
+                  "kind": "own-write-gather",
+                  "count": 12,
+                  "bytes": 51527024640,
+                  "peer_bytes": 51527024640,
+                  "blocked_ns": 169517
+                },
+                {
+                  "kind": "fault-combine",
+                  "count": 3,
+                  "bytes": 1008,
+                  "blocked_ns": 81609
+                }
+              ]
+            },
+            {
+              "entry": "kir_k4",
+              "split_launches": 20,
+              "replicated_launches": 0,
+              "first_launches": 0,
+              "source": "step_diffuse",
+              "syncs": [
+                {
+                  "kind": "own-write-gather",
+                  "count": 240,
+                  "bytes": 1030540492800,
+                  "peer_bytes": 1030540492800,
+                  "blocked_ns": 1746771
+                }
+              ]
+            }
+          ]
+        },
+        "seam_checks": 21,
+        "mismatches": 0,
+        "max_err": 0.0,
+        "faber_commit": "11d0bc0c580b0b8b2eaeb111e0e84391d3a4fc74",
+        "error_note": ""
+      },
+      "hi": {
+        "partitions": 4,
+        "steps": 120,
+        "rc": 0,
+        "wall_s": 19.5124,
+        "execution_ms": 13641.524,
+        "gpu_busy_ms": 0.0,
+        "peak_allocated_bytes": 137409593472,
+        "peer_transfers": 1455,
+        "peer_bytes": 6234769987248,
+        "span_raw": {
+          "partitions": 4,
+          "moved_bytes": 6234769987248,
+          "transfers": 1455,
+          "replica_write_bytes": 103057195008,
+          "split_launches": 121,
+          "replicated_launches": 0,
+          "first_launches": 0,
+          "peer_bytes": 6234769981440,
+          "host_staged_bytes": 5808,
+          "links": [
+            {
+              "from": 0,
+              "to": 1,
+              "class": "peer",
+              "transfers": 121,
+              "bytes": 519564165120
+            },
+            {
+              "from": 0,
+              "to": 2,
+              "class": "peer",
+              "transfers": 121,
+              "bytes": 519564165120
+            },
+            {
+              "from": 0,
+              "to": 3,
+              "class": "peer",
+              "transfers": 121,
+              "bytes": 519564165120
+            },
+            {
+              "from": 1,
+              "to": 0,
+              "class": "peer",
+              "transfers": 122,
+              "bytes": 519564167056
+            },
+            {
+              "from": 1,
+              "to": 2,
+              "class": "peer",
+              "transfers": 121,
+              "bytes": 519564165120
+            },
+            {
+              "from": 1,
+              "to": 3,
+              "class": "peer",
+              "transfers": 121,
+              "bytes": 519564165120
+            },
+            {
+              "from": 2,
+              "to": 0,
+              "class": "peer",
+              "transfers": 122,
+              "bytes": 519564167056
+            },
+            {
+              "from": 2,
+              "to": 1,
+              "class": "peer",
+              "transfers": 121,
+              "bytes": 519564165120
+            },
+            {
+              "from": 2,
+              "to": 3,
+              "class": "peer",
+              "transfers": 121,
+              "bytes": 519564165120
+            },
+            {
+              "from": 3,
+              "to": 0,
+              "class": "peer",
+              "transfers": 122,
+              "bytes": 519564167056
+            },
+            {
+              "from": 3,
+              "to": 1,
+              "class": "peer",
+              "transfers": 121,
+              "bytes": 519564165120
+            },
+            {
+              "from": 3,
+              "to": 2,
+              "class": "peer",
+              "transfers": 121,
+              "bytes": 519564165120
+            }
+          ],
+          "peer": {
+            "copies": 1452,
+            "bytes": 6234769981440,
+            "timed": 0,
+            "dependency_us": 0,
+            "max_dependency_us": 0
+          },
+          "syncs": [
+            {
+              "kind": "own-write-gather",
+              "count": 1452,
+              "bytes": 6234769981440,
+              "peer_bytes": 6234769981440,
+              "blocked_ns": 452343741
+            },
+            {
+              "kind": "fault-combine",
+              "count": 3,
+              "bytes": 5808,
+              "blocked_ns": 157647
+            }
+          ],
+          "capacity": {
+            "sum_budget": 1034715738924,
+            "min_budget": 258678934731,
+            "replicated_bytes": 0,
+            "slab_bytes": 0,
+            "peak_per_partition": [
+              34352398368,
+              34352398368,
+              34352398368,
+              34352398368
+            ]
+          },
+          "entries": [
+            {
+              "entry": "kir_k3",
+              "split_launches": 1,
+              "replicated_launches": 0,
+              "first_launches": 0,
+              "source": "init_checker",
+              "syncs": [
+                {
+                  "kind": "own-write-gather",
+                  "count": 12,
+                  "bytes": 51527024640,
+                  "peer_bytes": 51527024640,
+                  "blocked_ns": 168018
+                },
+                {
+                  "kind": "fault-combine",
+                  "count": 3,
+                  "bytes": 5808,
+                  "blocked_ns": 157647
+                }
+              ]
+            },
+            {
+              "entry": "kir_k4",
+              "split_launches": 120,
+              "replicated_launches": 0,
+              "first_launches": 0,
+              "source": "step_diffuse",
+              "syncs": [
+                {
+                  "kind": "own-write-gather",
+                  "count": 1440,
+                  "bytes": 6183242956800,
+                  "peer_bytes": 6183242956800,
+                  "blocked_ns": 452175723
+                }
+              ]
+            }
+          ]
+        },
+        "seam_checks": 21,
+        "mismatches": 0,
+        "max_err": 0.0,
+        "faber_commit": "11d0bc0c580b0b8b2eaeb111e0e84391d3a4fc74",
+        "error_note": ""
+      }
+    },
+    {
+      "partitions": 8,
+      "status": "ok",
+      "slope_exec_ms_per_step": 131.273,
+      "slope_gpu_ms_per_step": 0.0,
+      "speedup_vs_1x": 0.16,
+      "eff_bw_tbs": 0.262,
+      "gcells_per_s": 16.35,
+      "peer_transfers": 6783,
+      "peer_bytes": 14547796636912,
+      "seam_checks": 21,
+      "max_err": 0.0,
+      "hi_wall_s": 30.808,
+      "lo": {
+        "partitions": 8,
+        "steps": 20,
+        "rc": 0,
+        "wall_s": 18.3983,
+        "execution_ms": 11494.851,
+        "gpu_busy_ms": 0.0,
+        "peak_allocated_bytes": 274819186944,
+        "peer_transfers": 1183,
+        "peer_bytes": 2524824209712,
+        "span_raw": {
+          "partitions": 8,
+          "moved_bytes": 2524824209712,
+          "transfers": 1183,
+          "replica_write_bytes": 240466788352,
+          "split_launches": 21,
+          "replicated_launches": 0,
+          "first_launches": 0,
+          "peer_bytes": 2524824207360,
+          "host_staged_bytes": 2352,
+          "links": [
+            {
+              "from": 0,
+              "to": 1,
+              "class": "peer",
+              "transfers": 21,
+              "bytes": 45086146560
+            },
+            {
+              "from": 0,
+              "to": 2,
+              "class": "peer",
+              "transfers": 21,
+              "bytes": 45086146560
+            },
+            {
+              "from": 0,
+              "to": 3,
+              "class": "peer",
+              "transfers": 21,
+              "bytes": 45086146560
+            },
+            {
+              "from": 0,
+              "to": 4,
+              "class": "peer",
+              "transfers": 21,
+              "bytes": 45086146560
+            },
+            {
+              "from": 0,
+              "to": 5,
+              "class": "peer",
+              "transfers": 21,
+              "bytes": 45086146560
+            },
+            {
+              "from": 0,
+              "to": 6,
+              "class": "peer",
+              "transfers": 21,
+              "bytes": 45086146560
+            },
+            {
+              "from": 0,
+              "to": 7,
+              "class": "peer",
+              "transfers": 21,
+              "bytes": 45086146560
+            },
+            {
+              "from": 1,
+              "to": 0,
+              "class": "peer",
+              "transfers": 22,
+              "bytes": 45086146896
+            },
+            {
+              "from": 1,
+              "to": 2,
+              "class": "peer",
+              "transfers": 21,
+              "bytes": 45086146560
+            },
+            {
+              "from": 1,
+              "to": 3,
+              "class": "peer",
+              "transfers": 21,
+              "bytes": 45086146560
+            },
+            {
+              "from": 1,
+              "to": 4,
+              "class": "peer",
+              "transfers": 21,
+              "bytes": 45086146560
+            },
+            {
+              "from": 1,
+              "to": 5,
+              "class": "peer",
+              "transfers": 21,
+              "bytes": 45086146560
+            },
+            {
+              "from": 1,
+              "to": 6,
+              "class": "peer",
+              "transfers": 21,
+              "bytes": 45086146560
+            },
+            {
+              "from": 1,
+              "to": 7,
+              "class": "peer",
+              "transfers": 21,
+              "bytes": 45086146560
+            },
+            {
+              "from": 2,
+              "to": 0,
+              "class": "peer",
+              "transfers": 22,
+              "bytes": 45086146896
+            },
+            {
+              "from": 2,
+              "to": 1,
+              "class": "peer",
+              "transfers": 21,
+              "bytes": 45086146560
+            },
+            {
+              "from": 2,
+              "to": 3,
+              "class": "peer",
+              "transfers": 21,
+              "bytes": 45086146560
+            },
+            {
+              "from": 2,
+              "to": 4,
+              "class": "peer",
+              "transfers": 21,
+              "bytes": 45086146560
+            },
+            {
+              "from": 2,
+              "to": 5,
+              "class": "peer",
+              "transfers": 21,
+              "bytes": 45086146560
+            },
+            {
+              "from": 2,
+              "to": 6,
+              "class": "peer",
+              "transfers": 21,
+              "bytes": 45086146560
+            },
+            {
+              "from": 2,
+              "to": 7,
+              "class": "peer",
+              "transfers": 21,
+              "bytes": 45086146560
+            },
+            {
+              "from": 3,
+              "to": 0,
+              "class": "peer",
+              "transfers": 22,
+              "bytes": 45086146896
+            },
+            {
+              "from": 3,
+              "to": 1,
+              "class": "peer",
+              "transfers": 21,
+              "bytes": 45086146560
+            },
+            {
+              "from": 3,
+              "to": 2,
+              "class": "peer",
+              "transfers": 21,
+              "bytes": 45086146560
+            },
+            {
+              "from": 3,
+              "to": 4,
+              "class": "peer",
+              "transfers": 21,
+              "bytes": 45086146560
+            },
+            {
+              "from": 3,
+              "to": 5,
+              "class": "peer",
+              "transfers": 21,
+              "bytes": 45086146560
+            },
+            {
+              "from": 3,
+              "to": 6,
+              "class": "peer",
+              "transfers": 21,
+              "bytes": 45086146560
+            },
+            {
+              "from": 3,
+              "to": 7,
+              "class": "peer",
+              "transfers": 21,
+              "bytes": 45086146560
+            },
+            {
+              "from": 4,
+              "to": 0,
+              "class": "peer",
+              "transfers": 22,
+              "bytes": 45086146896
+            },
+            {
+              "from": 4,
+              "to": 1,
+              "class": "peer",
+              "transfers": 21,
+              "bytes": 45086146560
+            },
+            {
+              "from": 4,
+              "to": 2,
+              "class": "peer",
+              "transfers": 21,
+              "bytes": 45086146560
+            },
+            {
+              "from": 4,
+              "to": 3,
+              "class": "peer",
+              "transfers": 21,
+              "bytes": 45086146560
+            },
+            {
+              "from": 4,
+              "to": 5,
+              "class": "peer",
+              "transfers": 21,
+              "bytes": 45086146560
+            },
+            {
+              "from": 4,
+              "to": 6,
+              "class": "peer",
+              "transfers": 21,
+              "bytes": 45086146560
+            },
+            {
+              "from": 4,
+              "to": 7,
+              "class": "peer",
+              "transfers": 21,
+              "bytes": 45086146560
+            },
+            {
+              "from": 5,
+              "to": 0,
+              "class": "peer",
+              "transfers": 22,
+              "bytes": 45086146896
+            },
+            {
+              "from": 5,
+              "to": 1,
+              "class": "peer",
+              "transfers": 21,
+              "bytes": 45086146560
+            },
+            {
+              "from": 5,
+              "to": 2,
+              "class": "peer",
+              "transfers": 21,
+              "bytes": 45086146560
+            },
+            {
+              "from": 5,
+              "to": 3,
+              "class": "peer",
+              "transfers": 21,
+              "bytes": 45086146560
+            },
+            {
+              "from": 5,
+              "to": 4,
+              "class": "peer",
+              "transfers": 21,
+              "bytes": 45086146560
+            },
+            {
+              "from": 5,
+              "to": 6,
+              "class": "peer",
+              "transfers": 21,
+              "bytes": 45086146560
+            },
+            {
+              "from": 5,
+              "to": 7,
+              "class": "peer",
+              "transfers": 21,
+              "bytes": 45086146560
+            },
+            {
+              "from": 6,
+              "to": 0,
+              "class": "peer",
+              "transfers": 22,
+              "bytes": 45086146896
+            },
+            {
+              "from": 6,
+              "to": 1,
+              "class": "peer",
+              "transfers": 21,
+              "bytes": 45086146560
+            },
+            {
+              "from": 6,
+              "to": 2,
+              "class": "peer",
+              "transfers": 21,
+              "bytes": 45086146560
+            },
+            {
+              "from": 6,
+              "to": 3,
+              "class": "peer",
+              "transfers": 21,
+              "bytes": 45086146560
+            },
+            {
+              "from": 6,
+              "to": 4,
+              "class": "peer",
+              "transfers": 21,
+              "bytes": 45086146560
+            },
+            {
+              "from": 6,
+              "to": 5,
+              "class": "peer",
+              "transfers": 21,
+              "bytes": 45086146560
+            },
+            {
+              "from": 6,
+              "to": 7,
+              "class": "peer",
+              "transfers": 21,
+              "bytes": 45086146560
+            },
+            {
+              "from": 7,
+              "to": 0,
+              "class": "peer",
+              "transfers": 22,
+              "bytes": 45086146896
+            },
+            {
+              "from": 7,
+              "to": 1,
+              "class": "peer",
+              "transfers": 21,
+              "bytes": 45086146560
+            },
+            {
+              "from": 7,
+              "to": 2,
+              "class": "peer",
+              "transfers": 21,
+              "bytes": 45086146560
+            },
+            {
+              "from": 7,
+              "to": 3,
+              "class": "peer",
+              "transfers": 21,
+              "bytes": 45086146560
+            },
+            {
+              "from": 7,
+              "to": 4,
+              "class": "peer",
+              "transfers": 21,
+              "bytes": 45086146560
+            },
+            {
+              "from": 7,
+              "to": 5,
+              "class": "peer",
+              "transfers": 21,
+              "bytes": 45086146560
+            },
+            {
+              "from": 7,
+              "to": 6,
+              "class": "peer",
+              "transfers": 21,
+              "bytes": 45086146560
+            }
+          ],
+          "peer": {
+            "copies": 1176,
+            "bytes": 2524824207360,
+            "timed": 0,
+            "dependency_us": 0,
+            "max_dependency_us": 0
+          },
+          "syncs": [
+            {
+              "kind": "own-write-gather",
+              "count": 1176,
+              "bytes": 2524824207360,
+              "peer_bytes": 2524824207360,
+              "blocked_ns": 9449507
+            },
+            {
+              "kind": "fault-combine",
+              "count": 7,
+              "bytes": 2352,
+              "blocked_ns": 164467
+            }
+          ],
+          "capacity": {
+            "sum_budget": 2069431477848,
+            "min_budget": 258678934731,
+            "replicated_bytes": 0,
+            "slab_bytes": 0,
+            "peak_per_partition": [
+              34352398368,
+              34352398368,
+              34352398368,
+              34352398368,
+              34352398368,
+              34352398368,
+              34352398368,
+              34352398368
+            ]
+          },
+          "entries": [
+            {
+              "entry": "kir_k3",
+              "split_launches": 1,
+              "replicated_launches": 0,
+              "first_launches": 0,
+              "source": "init_checker",
+              "syncs": [
+                {
+                  "kind": "own-write-gather",
+                  "count": 56,
+                  "bytes": 120229724160,
+                  "peer_bytes": 120229724160,
+                  "blocked_ns": 633509
+                },
+                {
+                  "kind": "fault-combine",
+                  "count": 7,
+                  "bytes": 2352,
+                  "blocked_ns": 164467
+                }
+              ]
+            },
+            {
+              "entry": "kir_k4",
+              "split_launches": 20,
+              "replicated_launches": 0,
+              "first_launches": 0,
+              "source": "step_diffuse",
+              "syncs": [
+                {
+                  "kind": "own-write-gather",
+                  "count": 1120,
+                  "bytes": 2404594483200,
+                  "peer_bytes": 2404594483200,
+                  "blocked_ns": 8815998
+                }
+              ]
+            }
+          ]
+        },
+        "seam_checks": 21,
+        "mismatches": 0,
+        "max_err": 0.0,
+        "faber_commit": "11d0bc0c580b0b8b2eaeb111e0e84391d3a4fc74",
+        "error_note": ""
+      },
+      "hi": {
+        "partitions": 8,
+        "steps": 120,
+        "rc": 0,
+        "wall_s": 30.808,
+        "execution_ms": 24622.129,
+        "gpu_busy_ms": 0.0,
+        "peak_allocated_bytes": 274819186944,
+        "peer_transfers": 6783,
+        "peer_bytes": 14547796636912,
+        "span_raw": {
+          "partitions": 8,
+          "moved_bytes": 14547796636912,
+          "transfers": 6783,
+          "replica_write_bytes": 240466788352,
+          "split_launches": 121,
+          "replicated_launches": 0,
+          "first_launches": 0,
+          "peer_bytes": 14547796623360,
+          "host_staged_bytes": 13552,
+          "links": [
+            {
+              "from": 0,
+              "to": 1,
+              "class": "peer",
+              "transfers": 121,
+              "bytes": 259782082560
+            },
+            {
+              "from": 0,
+              "to": 2,
+              "class": "peer",
+              "transfers": 121,
+              "bytes": 259782082560
+            },
+            {
+              "from": 0,
+              "to": 3,
+              "class": "peer",
+              "transfers": 121,
+              "bytes": 259782082560
+            },
+            {
+              "from": 0,
+              "to": 4,
+              "class": "peer",
+              "transfers": 121,
+              "bytes": 259782082560
+            },
+            {
+              "from": 0,
+              "to": 5,
+              "class": "peer",
+              "transfers": 121,
+              "bytes": 259782082560
+            },
+            {
+              "from": 0,
+              "to": 6,
+              "class": "peer",
+              "transfers": 121,
+              "bytes": 259782082560
+            },
+            {
+              "from": 0,
+              "to": 7,
+              "class": "peer",
+              "transfers": 121,
+              "bytes": 259782082560
+            },
+            {
+              "from": 1,
+              "to": 0,
+              "class": "peer",
+              "transfers": 122,
+              "bytes": 259782084496
+            },
+            {
+              "from": 1,
+              "to": 2,
+              "class": "peer",
+              "transfers": 121,
+              "bytes": 259782082560
+            },
+            {
+              "from": 1,
+              "to": 3,
+              "class": "peer",
+              "transfers": 121,
+              "bytes": 259782082560
+            },
+            {
+              "from": 1,
+              "to": 4,
+              "class": "peer",
+              "transfers": 121,
+              "bytes": 259782082560
+            },
+            {
+              "from": 1,
+              "to": 5,
+              "class": "peer",
+              "transfers": 121,
+              "bytes": 259782082560
+            },
+            {
+              "from": 1,
+              "to": 6,
+              "class": "peer",
+              "transfers": 121,
+              "bytes": 259782082560
+            },
+            {
+              "from": 1,
+              "to": 7,
+              "class": "peer",
+              "transfers": 121,
+              "bytes": 259782082560
+            },
+            {
+              "from": 2,
+              "to": 0,
+              "class": "peer",
+              "transfers": 122,
+              "bytes": 259782084496
+            },
+            {
+              "from": 2,
+              "to": 1,
+              "class": "peer",
+              "transfers": 121,
+              "bytes": 259782082560
+            },
+            {
+              "from": 2,
+              "to": 3,
+              "class": "peer",
+              "transfers": 121,
+              "bytes": 259782082560
+            },
+            {
+              "from": 2,
+              "to": 4,
+              "class": "peer",
+              "transfers": 121,
+              "bytes": 259782082560
+            },
+            {
+              "from": 2,
+              "to": 5,
+              "class": "peer",
+              "transfers": 121,
+              "bytes": 259782082560
+            },
+            {
+              "from": 2,
+              "to": 6,
+              "class": "peer",
+              "transfers": 121,
+              "bytes": 259782082560
+            },
+            {
+              "from": 2,
+              "to": 7,
+              "class": "peer",
+              "transfers": 121,
+              "bytes": 259782082560
+            },
+            {
+              "from": 3,
+              "to": 0,
+              "class": "peer",
+              "transfers": 122,
+              "bytes": 259782084496
+            },
+            {
+              "from": 3,
+              "to": 1,
+              "class": "peer",
+              "transfers": 121,
+              "bytes": 259782082560
+            },
+            {
+              "from": 3,
+              "to": 2,
+              "class": "peer",
+              "transfers": 121,
+              "bytes": 259782082560
+            },
+            {
+              "from": 3,
+              "to": 4,
+              "class": "peer",
+              "transfers": 121,
+              "bytes": 259782082560
+            },
+            {
+              "from": 3,
+              "to": 5,
+              "class": "peer",
+              "transfers": 121,
+              "bytes": 259782082560
+            },
+            {
+              "from": 3,
+              "to": 6,
+              "class": "peer",
+              "transfers": 121,
+              "bytes": 259782082560
+            },
+            {
+              "from": 3,
+              "to": 7,
+              "class": "peer",
+              "transfers": 121,
+              "bytes": 259782082560
+            },
+            {
+              "from": 4,
+              "to": 0,
+              "class": "peer",
+              "transfers": 122,
+              "bytes": 259782084496
+            },
+            {
+              "from": 4,
+              "to": 1,
+              "class": "peer",
+              "transfers": 121,
+              "bytes": 259782082560
+            },
+            {
+              "from": 4,
+              "to": 2,
+              "class": "peer",
+              "transfers": 121,
+              "bytes": 259782082560
+            },
+            {
+              "from": 4,
+              "to": 3,
+              "class": "peer",
+              "transfers": 121,
+              "bytes": 259782082560
+            },
+            {
+              "from": 4,
+              "to": 5,
+              "class": "peer",
+              "transfers": 121,
+              "bytes": 259782082560
+            },
+            {
+              "from": 4,
+              "to": 6,
+              "class": "peer",
+              "transfers": 121,
+              "bytes": 259782082560
+            },
+            {
+              "from": 4,
+              "to": 7,
+              "class": "peer",
+              "transfers": 121,
+              "bytes": 259782082560
+            },
+            {
+              "from": 5,
+              "to": 0,
+              "class": "peer",
+              "transfers": 122,
+              "bytes": 259782084496
+            },
+            {
+              "from": 5,
+              "to": 1,
+              "class": "peer",
+              "transfers": 121,
+              "bytes": 259782082560
+            },
+            {
+              "from": 5,
+              "to": 2,
+              "class": "peer",
+              "transfers": 121,
+              "bytes": 259782082560
+            },
+            {
+              "from": 5,
+              "to": 3,
+              "class": "peer",
+              "transfers": 121,
+              "bytes": 259782082560
+            },
+            {
+              "from": 5,
+              "to": 4,
+              "class": "peer",
+              "transfers": 121,
+              "bytes": 259782082560
+            },
+            {
+              "from": 5,
+              "to": 6,
+              "class": "peer",
+              "transfers": 121,
+              "bytes": 259782082560
+            },
+            {
+              "from": 5,
+              "to": 7,
+              "class": "peer",
+              "transfers": 121,
+              "bytes": 259782082560
+            },
+            {
+              "from": 6,
+              "to": 0,
+              "class": "peer",
+              "transfers": 122,
+              "bytes": 259782084496
+            },
+            {
+              "from": 6,
+              "to": 1,
+              "class": "peer",
+              "transfers": 121,
+              "bytes": 259782082560
+            },
+            {
+              "from": 6,
+              "to": 2,
+              "class": "peer",
+              "transfers": 121,
+              "bytes": 259782082560
+            },
+            {
+              "from": 6,
+              "to": 3,
+              "class": "peer",
+              "transfers": 121,
+              "bytes": 259782082560
+            },
+            {
+              "from": 6,
+              "to": 4,
+              "class": "peer",
+              "transfers": 121,
+              "bytes": 259782082560
+            },
+            {
+              "from": 6,
+              "to": 5,
+              "class": "peer",
+              "transfers": 121,
+              "bytes": 259782082560
+            },
+            {
+              "from": 6,
+              "to": 7,
+              "class": "peer",
+              "transfers": 121,
+              "bytes": 259782082560
+            },
+            {
+              "from": 7,
+              "to": 0,
+              "class": "peer",
+              "transfers": 122,
+              "bytes": 259782084496
+            },
+            {
+              "from": 7,
+              "to": 1,
+              "class": "peer",
+              "transfers": 121,
+              "bytes": 259782082560
+            },
+            {
+              "from": 7,
+              "to": 2,
+              "class": "peer",
+              "transfers": 121,
+              "bytes": 259782082560
+            },
+            {
+              "from": 7,
+              "to": 3,
+              "class": "peer",
+              "transfers": 121,
+              "bytes": 259782082560
+            },
+            {
+              "from": 7,
+              "to": 4,
+              "class": "peer",
+              "transfers": 121,
+              "bytes": 259782082560
+            },
+            {
+              "from": 7,
+              "to": 5,
+              "class": "peer",
+              "transfers": 121,
+              "bytes": 259782082560
+            },
+            {
+              "from": 7,
+              "to": 6,
+              "class": "peer",
+              "transfers": 121,
+              "bytes": 259782082560
+            }
+          ],
+          "peer": {
+            "copies": 6776,
+            "bytes": 14547796623360,
+            "timed": 0,
+            "dependency_us": 0,
+            "max_dependency_us": 0
+          },
+          "syncs": [
+            {
+              "kind": "own-write-gather",
+              "count": 6776,
+              "bytes": 14547796623360,
+              "peer_bytes": 14547796623360,
+              "blocked_ns": 9498456936
+            },
+            {
+              "kind": "fault-combine",
+              "count": 7,
+              "bytes": 13552,
+              "blocked_ns": 223916
+            }
+          ],
+          "capacity": {
+            "sum_budget": 2069431477848,
+            "min_budget": 258678934731,
+            "replicated_bytes": 0,
+            "slab_bytes": 0,
+            "peak_per_partition": [
+              34352398368,
+              34352398368,
+              34352398368,
+              34352398368,
+              34352398368,
+              34352398368,
+              34352398368,
+              34352398368
+            ]
+          },
+          "entries": [
+            {
+              "entry": "kir_k3",
+              "split_launches": 1,
+              "replicated_launches": 0,
+              "first_launches": 0,
+              "source": "init_checker",
+              "syncs": [
+                {
+                  "kind": "own-write-gather",
+                  "count": 56,
+                  "bytes": 120229724160,
+                  "peer_bytes": 120229724160,
+                  "blocked_ns": 649759
+                },
+                {
+                  "kind": "fault-combine",
+                  "count": 7,
+                  "bytes": 13552,
+                  "blocked_ns": 223916
+                }
+              ]
+            },
+            {
+              "entry": "kir_k4",
+              "split_launches": 120,
+              "replicated_launches": 0,
+              "first_launches": 0,
+              "source": "step_diffuse",
+              "syncs": [
+                {
+                  "kind": "own-write-gather",
+                  "count": 6720,
+                  "bytes": 14427566899200,
+                  "peer_bytes": 14427566899200,
+                  "blocked_ns": 9497807177
+                }
+              ]
+            }
+          ]
+        },
+        "seam_checks": 21,
+        "mismatches": 0,
+        "max_err": 0.0,
+        "faber_commit": "11d0bc0c580b0b8b2eaeb111e0e84391d3a4fc74",
+        "error_note": ""
+      }
+    }
+  ]
+}

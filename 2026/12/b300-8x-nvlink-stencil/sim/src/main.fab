@@ -6,10 +6,10 @@ locale = "en"
 # multi-GPU NVLink halo exchange (`faber run --device cuda --partitions N`).
 #
 # Width W = 65536 (512 KB NVLink halo per inter-GPU boundary per step).
-# Analytical checkerboard eigenmode: u_0(r, c) = 2.0 + (-1)^(r + c).
+# Analytical checkerboard eigenmode: u_0(r, c) = (-1)^(r + c) in {+1.0, -1.0}.
 # With alpha = 0.25, every interior cell—including the exact inter-GPU
 # partition seam rows r = k * rows / 8—satisfies:
-#   u_T(r, c) = 2.0 + (-1)^(r + c) * (0.5)^T   (bit-exact in IEEE binary64).
+#   u_T(r, c) = (-1)^(r + c) * (0.5)^T   (bit-exact in IEEE binary64 up to T=500).
 
 import from "norma:console"
 import from "norma:process"
@@ -23,10 +23,10 @@ kernel init_checker<size N>(tensor<f64, [N]> src, mut tensor<f64, [N]> dst) → 
         let i32 c ← i % 65536
         let i32 parity ← (r + c) % 2
         if parity ≡ 0 {
-            dst[[i]] ← cur + 3.0
+            dst[[i]] ← cur + 1.0
         }
         else {
-            dst[[i]] ← cur + 1.0
+            dst[[i]] ← cur - 1.0
         }
     }
 }
@@ -101,7 +101,7 @@ main args args {
                 let int idx ← r * W + c
                 let f64 got ← a[[idx]]
                 let f64 sign ← ((r + c) % 2 ≡ 0) ✓ 1.0 ✗ (-1.0)
-                let f64 want ← 2.0 + sign * amp
+                let f64 want ← sign * amp
                 let f64 err ← (got - want).abs()
                 if err ≻ max_err {
                     max_err ← err

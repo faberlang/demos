@@ -190,6 +190,7 @@ class PointRun:
     peak_allocated_bytes: int
     peer_transfers: int
     peer_bytes: int
+    span_raw: dict[str, Any]
     seam_checks: int
     mismatches: int
     max_err: float
@@ -238,6 +239,7 @@ def run_point(
             peak_allocated_bytes=0,
             peer_transfers=0,
             peer_bytes=0,
+            span_raw={},
             seam_checks=0,
             mismatches=-1,
             max_err=-1.0,
@@ -264,6 +266,7 @@ def run_point(
         peak_allocated_bytes=int(rt.get("peak_allocated_bytes", 0)),
         peer_transfers=peer_transfers,
         peer_bytes=peer_bytes,
+        span_raw=span,
         seam_checks=int(parsed.get("seam_checks", 0)),
         mismatches=int(parsed.get("mismatches", -1)),
         max_err=float(parsed.get("max_err", -1.0)),
@@ -343,7 +346,7 @@ def render_markdown(receipt: dict[str, Any]) -> str:
 def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(description="Faber multi-GPU NVLink FP64 stencil scaling harness")
     p.add_argument("--preset", choices=["smoke", "full"], default="full")
-    p.add_argument("--rows", type=int, default=None, help="Grid rows (width fixed at 65536; full=65520 -> 4.29B cells / 68.7 GB)")
+    p.add_argument("--rows", type=int, default=None, help="Grid rows (width fixed at 65536; full=32760 -> 2.15B cells / 34.35 GB)")
     p.add_argument("--partitions", type=str, default=None, help="Comma-separated partition counts (e.g. 1,2,4,8)")
     p.add_argument("--steps-lo", type=int, default=10)
     p.add_argument("--steps-hi", type=int, default=30)
@@ -366,7 +369,7 @@ def main() -> int:
     if args.rows is not None:
         rows = args.rows
     else:
-        rows = 64 if args.preset == "smoke" else 65520
+        rows = 64 if args.preset == "smoke" else 32760
 
     if args.partitions:
         parts = [int(x.strip()) for x in args.partitions.split(",") if x.strip()]
