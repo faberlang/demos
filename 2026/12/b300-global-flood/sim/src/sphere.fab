@@ -43,11 +43,13 @@ locale = "en"
 #
 # CELL AND FACE GEOMETRY. Each interior cell stores a unit centre direction,
 # spherical area in square metres, and inv_ds, longest great-circle edge
-# length divided by area. Non-interior cells have zero area and inv_ds. Face
-# planes store the unit normal and edge length: the x-face is the west edge
-# between columns c-1 and c, oriented +a; the y-face is the south edge between
-# rows r-1 and r, oriented +b. Only the ranges documented by these plane
-# meanings are populated; other entries are zero.
+# length divided by area. The bed is the cell's bottom elevation; the sill is
+# the controlling bed elevation at a face, used when determining whether water
+# can pass that face. Non-interior cells have zero area and inv_ds. Face planes
+# store the unit normal and edge length: the x-face is the west edge between
+# columns c-1 and c, oriented +a; the y-face is the south edge between rows
+# r-1 and r, oriented +b. Only the ranges documented by these plane meanings
+# are populated; other entries are zero.
 #
 # SEAMS AND FLUX ORIENTATION. A seam is a cube-edge face represented on both
 # adjoining faces. Each side computes a flux using its own ghost geometry, so
@@ -61,9 +63,8 @@ locale = "en"
 #
 # Geometry is computed on the device, one lane per panel cell, so building a
 # high-resolution grid is a parallel kernel, not a host loop. Everything here
-# is scalar f64: a vector or class constructed inside a kernel body selects
-# the interpreted lane engine (ENGINE002); 3-vectors are passed and returned
-# componentwise.
+# is scalar f64: vectors are passed and returned componentwise to keep kernel
+# execution on the parallel lane engine.
 
 # Fixed indices into the runtime parameter and clock tensors. Keeping these
 # numeric indices literal lets the kernel bounds checker verify each access.
@@ -534,13 +535,15 @@ kernel ghost_sources<size R, size C>(tensor<f64, [32]> prm, mut tensor<i32, [R, 
     }
 }
 
-# For edge ghosts, these tables select the four neighbouring-face donor cell
-# centres bracketing the projected continuation centre. `wtx` and `wty` give
-# separable bilinear weights. The fill consumer applies the same weights to
-# depth, bed reconstruction, and momentum so a flat resting surface remains
-# flat. If any donor is dry, it copies from the block-corner donor instead:
-# dry surface equals bed, not sea level. Interior and corner lanes point r0/c0
-# at themselves; r1/c1 are inert there.
+# For edge ghosts, these tables select two neighbouring-face donor centres
+# per coordinate for bilinear interpolation of the projected continuation
+# centre. The donor indices are clamped to interior cells, and each weight is
+# clamped to [0, 1]; near a boundary the selected centres therefore need not
+# bracket the point. The fill consumer applies the weights to depth, bed
+# reconstruction, and momentum so a flat resting surface remains flat. If any
+# donor is dry, it copies from the block-corner donor instead: dry surface
+# equals bed, not sea level. Interior and corner lanes point r0/c0 at
+# themselves; r1/c1 are inert there.
 @ public
 kernel ghost_interp_tables<size R, size C>(tensor<f64, [32]> prm, mut tensor<i32, [R, C]> dr_r0, mut tensor<i32, [R, C]> dr_r1, mut tensor<i32, [R, C]> dr_c0, mut tensor<i32, [R, C]> dr_c1, mut tensor<f64, [R, C]> wtx, mut tensor<f64, [R, C]> wty) → void {
     let f64 n ← prm[PRM_N]
@@ -570,8 +573,9 @@ kernel ghost_interp_tables<size R, size C>(tensor<f64, [32]> prm, mut tensor<i32
             let f64 yb ← gnomonic_b(dg, px, py, pz)
             let f64 ka ← cell_index(xa, delta, n)
             let f64 kb ← cell_index(yb, delta, n)
-            # the bracketing pair: the containing cell, or one earlier when
-            # the point sits in its lower half
+            # Start with the containing cell or its earlier neighbour, then
+            # clamp the pair to interior indices; boundary points may lie
+            # outside the resulting donor-centre interval.
             mut f64 j0 ← ka
 
             if xa ≺ tan_of(line_angle(prm, ka + 0.5)) {
