@@ -2,19 +2,45 @@
 locale = "en"
 
 +++ faber
-# Global flood: run parameters, the device parameter block, the device clock,
-# and the host-side crust-flip profile.
+# Global flood run parameters, device-side layouts, and host-side crust rotation.
+# This file is the shared contract for the CPU setup and GPU kernels: keep the
+# slot numbers and binary64 values in step with every kernel that reads them.
 #
-# Binary64 only. Every value a kernel reads is f64. Kernel scalar parameters
-# of 8-byte types have no CPU device encoding (only 32-bit scalars), so the
-# run parameters travel to the device as one f64 tensor of PRM_SIZE slots,
-# read as `prm[params.PRM_…]`, exactly as the clock does. Kernels take
-# `tensor<f64, [32]> prm` and `tensor<f64, [32]> clock`; the literal 32 in a
-# kernel signature is PRM_SIZE / CLOCK_SIZE.
+# Faber guide: `+++ faber` begins code and `+++ faber test` begins tests; `+++`
+# headers also carry locale metadata. A type-first declaration puts its type
+# before its name. `const` names are fixed; compile-time `=` initializes them,
+# while `let`/`mut` declares runtime values and `←` assigns those values.
+# `↦` converts to a type (or forms an index), and `⊥` supplies the fallback
+# when the value on its left is invalid. `reduce` combines a range into one
+# result; comparisons such as `≡` assert equality in tests.
+#
+# The physical constants below use SI units unless noted. Earth radius and
+# rotation set the spherical geometry and rotating frame; gravity, dry-depth
+# threshold, Manning roughness, sea level, and CFL/time-step limits govern the
+# shallow-water update. Love numbers describe elastic body-tide response.
+# The device parameter and clock arrays are each 32 binary64 slots because
+# kernels consume tensors of f64, not 64-bit scalar arguments. Slot constants
+# below are the shared indices: integer-valued grid dimensions are encoded as
+# exact f64 values, and vectors occupy consecutive slots.
+#
+# Grid rows contain six cubed-sphere face blocks, each with interior cells and
+# two layers of edge ghosts. At a seam, ghost values are supplied from the
+# neighboring face. The stats slots are host-read diagnostics for area, mass,
+# ghost validity, mirror validity, and interior-cell count.
+#
+# The crust-flip profile rotates the pole at the stated latitude and longitude
+# toward the spin axis. Its smooth sine-power rate is normalized numerically
+# so its time integral equals the full rotation angle; duration stretches the
+# same profile in time. `parameter_block` zeros all slots, then fills the
+# indexed grid, physical, flip, axis, spin, and elastic-bed response values.
+# The bed is the model's effective solid boundary; the sill is the threshold
+# controlling whether water can pass between basins.
 
 import from "norma:math"
 
 # --- Corpus-size run -----------------------------------------------------------
+# Section headers group related settings; this grid has eight interior cells
+# along each cubed-sphere face edge.
 
 # Cells along one cube-face edge of the corpus-size grid (C8: 6 x 8 x 8).
 @ public
@@ -28,11 +54,14 @@ const int GHOST = 2
 @ public
 const float AQUA_DEPTH = 4000.0
 
-# Steps between centrifugal-potential updates (A2 / donor POTENTIAL_EVERY).
+# Steps between centrifugal-potential updates. The potential describes the
+# rotation-dependent contribution to the effective bed.
 @ public
 const int POTENTIAL_EVERY = 10
 
 # --- Physical constants ----------------------------------------------------------
+# Earth radius (m), angular rotation rate (rad/s), and gravitational
+# acceleration (m/s^2).
 
 @ public
 const float EARTH_RADIUS = 6371000.0
@@ -66,6 +95,8 @@ const float MANNING = 0.025
 const float SEA_LEVEL = 0.0
 
 # --- Device parameter block (f64, PRM_SIZE slots) --------------------------------
+# Each PRM_* constant is an array index used by host construction and device
+# kernels alike; gaps are reserved for related values or future additions.
 
 @ public
 const int PRM_SIZE = 32
@@ -77,7 +108,7 @@ const i32 PRM_N = 0
 @ public
 const i32 PRM_G = 1
 
-# Rows per face block, N + 2G.
+# Rows per cubed-sphere face block, N + 2G.
 @ public
 const i32 PRM_P = 2
 
@@ -132,8 +163,8 @@ const i32 PRM_FLIP_K = 17
 const i32 PRM_AXIS = 18
 
 # The rest spin axis, the direction the spin points before any flip (3
-# slots). The corpus runs leave it at +z; the Williamson-2 probe tilts it
-# 45 degrees so the steady flow crosses seams and corners.
+# slots). Corpus runs leave it at +z; a tilted probe makes steady flow cross
+# seams and corners.
 @ public
 const i32 PRM_SPIN = 21
 
@@ -145,11 +176,12 @@ const i32 PRM_SPIN = 21
 const i32 PRM_GAMMA = 24
 
 # --- Device clock (f64, CLOCK_SIZE slots) -----------------------------------------
+# Clock indices likewise address the shared binary64 tensor. Time and step
+# size are followed by maximum wave rate, rotation angle, and frame vectors.
 
-# One f64 tensor holds the device-resident clock, as in A2. `advance` rewrites
-# it each step and `wave_speed` writes the CFL signal into it; the host reads
-# it only on its readback schedule. Time is one f64 (A2's whole + fraction
-# split existed only for f32).
+# One f64 tensor holds device time, step size, maximum wave rate, rotation
+# angle, and frame vectors. The step kernel updates these slots; the host reads
+# them back on its scheduled diagnostics pass. Time is one binary64 value.
 @ public
 const int CLOCK_SIZE = 32
 
@@ -182,12 +214,13 @@ const i32 CLK_AL_START = 11
 @ public
 const i32 CLK_AL_END = 14
 
-# The dt the step just consumed (advance stashes it before setting the new
-# CLK_DT; kinematics integrates theta over it, as A2's advance did in one body).
+# The dt the step just consumed, saved before the next CLK_DT is set. The
+# rotation-angle update integrates over the consumed step.
 @ public
 const i32 CLK_DT_PREV = 17
 
 # --- Stats block (f64, host-read diagnostics) ---------------------------------------
+# These indices identify the measurements copied back for run diagnostics.
 
 @ public
 const int STATS_SIZE = 32
@@ -207,7 +240,8 @@ const i32 ST_MIRRORS_OK = 3
 @ public
 const i32 ST_INTERIOR = 4
 
-# --- Crust-flip profile (A2 / donor flipProfile) ----------------------------------
+# --- Crust-flip profile ------------------------------------------------------------
+# A class groups the six runtime values returned by the profile constructor.
 
 @ public
 class FlipProfile {
@@ -219,11 +253,9 @@ class FlipProfile {
     let float duration_seconds
 }
 
-# Pole (-13.5, 32) as in A2. The flip duration is a run value (A2's own
-# 1.5 h profile was 16x faster than the crust can take: its peak rate ran
-# ~12x Earth's spin and the centrifugal potential swung by hundreds of km;
-# the default here is an end-to-end flip around 24 hours, peak rate about
-# 0.75x Earth's spin).
+# Pole location in degrees. The profile's duration is configurable: its
+# sine-power core occupies one third of the run, preserving shape as time is
+# stretched. The default end-to-end rotation takes about 24 hours.
 const float POLE_LAT = -13.5
 
 const float POLE_LON = 32.0
@@ -235,9 +267,9 @@ const float FLIP_START_HOURS = 0.0
 @ public
 const float FLIP_DURATION_HOURS = 24.0
 
-# A2's flip_profile, already binary64 on the host, with the duration as a
-# run value: the core stays duration / 3 (A2's 0.5 h of 1.5 h), so another
-# duration is a pure time stretch of the same shape.
+# Construct the normalized rotation axis and rate profile for a duration in
+# hours. Runtime `let` bindings hold intermediate calculations; the final
+# reduction uses midpoint samples to approximate the rate integral.
 @ public
 fn flip_profile(float duration_hours) → FlipProfile {
     let float rad ← math.PI() / 180.0
@@ -268,17 +300,20 @@ fn flip_profile(float duration_hours) → FlipProfile {
     return FlipProfile { axis_x = axis_x, axis_y = axis_y, axis_z = 0.0, power = power, k = k, duration_seconds = duration_seconds }
 }
 
-# The parameter block for a C`n` grid, in slot order. Unused slots are zero.
+# Fill the shared device parameter layout for a grid with `n` interior cells
+# per face edge. Conversions make each value f64 before storing at its slot.
 @ public
 fn parameter_block(int n, FlipProfile flip) → list<f64> {
+    # Start with zero in every slot so reserved entries have defined values.
     mut list<f64> block ← []
-
     for exclusive PRM_SIZE {
         block.append(0.0)
     }
 
     let int g ← GHOST
     let int p ← n + 2 * g
+    # Each face block includes its interior cells and edge ghosts; neighboring
+    # face values meet across a seam.
     block[PRM_N ↦ int] ← n ↦ f64
     block[PRM_G ↦ int] ← g ↦ f64
     block[PRM_P ↦ int] ← p ↦ f64
@@ -309,6 +344,8 @@ fn parameter_block(int n, FlipProfile flip) → list<f64> {
 
 +++ faber test
 test "parameter block keeps the profile duration" {
+    # `+++ faber test` marks the test section. This checks that a caller's
+    # duration survives profile construction and parameter-block encoding.
     let list<f64> block ← parameter_block(CORPUS_N, flip_profile(12.0))
     assert block[PRM_FLIP_DURATION ↦ int] ≡ 12.0 * 3600.0
 }
