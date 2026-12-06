@@ -1,26 +1,16 @@
+# Section headers separate configuration from source; locale selects diagnostic language.
 +++ toml
 locale = "en"
 
 +++ faber
-# This entry point runs the global-flood aquaplanet simulation. Examples:
-#   faber run simulations/global-flood
-#   faber run --device cpu --threads 4 simulations/global-flood
-#   faber run --device cuda simulations/global-flood -- [STEPS [N]]
-#   faber run --device interpreter simulations/global-flood
-# STEPS defaults to 100 and N to params.CORPUS_N (8, a C8 cubed sphere).
-# The parameter block selects the 24-hour flip profile; 100 default steps span
-# 6000 seconds, initially capped at 60-second timesteps. params supplies
-# constants; sphere builds geometry and seam/ghost tables, terrain constructs
-# the aquaplanet, and kernels performs device calculations. Reports include
-# grid checks, conservation, CFL timing, and final time and mass.
-# A Faber file uses section headers: +++ toml is configuration and +++ faber
-# begins executable source; locale selects diagnostic language. Compile-time
-# constants use =, runtime assignment uses ←. Types precede names in let
-# (immutable) and mut (mutable) declarations. ≻ and ≺ mean greater and less.
-# ↦ converts values and ⊥ supplies a fallback. Runtime size witnesses define
-# tensor extents, and {} zero-initializes tensors; ↤ builds from listed values.
-# do device runs device work and catch handles its failure. Exclusive iteration
-# visits each requested step once. § in print templates marks inserted values.
+# Run global-flood with optional STEPS and N; defaults are 100 and N=8 (C8).
+# The 24-hour flip profile spans 6000 seconds at initially 60-second steps.
+# params supplies constants, sphere geometry and seam/ghost tables, terrain the
+# aquaplanet, and kernels device calculations. Reports cover grid checks,
+# conservation, CFL timing, final time and mass.
+# Compile-time = defines constants; runtime ← assigns. Types precede names in
+# let (immutable) and mut (mutable) declarations. ≻ and ≺ compare greater/less;
+# ↦ converts values and ⊥ provides a fallback.
 
 import from "norma:process"
 
@@ -63,13 +53,13 @@ main args args {
 
     let int p ← n + 2 * params.GHOST
     let int rows ← 6 * p
+    # Runtime size witnesses set tensor extents; {} creates zero-filled tensors.
     let size R ← rows
     let size C ← p
     let tensor<f64, [32]> prm ← params.parameter_block(n, params.flip_profile(params.FLIP_DURATION_HOURS)) ↦ tensor<f64, [32]>
 
-    # Geometry tables hold normals, areas, edge directions and lengths. Rows
-    # concatenate six cubed-sphere faces; columns include interior cells and
-    # edge ghosts. Tables connect neighbours across each seam.
+    # Geometry tables hold normals, areas and edge directions across six
+    # cubed-sphere faces, interior cells and edge ghosts linked across seams.
     mut tensor<f64, [size R, size C]> nx ← tensor<f64, [size R, size C]> {}
     mut tensor<f64, [size R, size C]> ny ← tensor<f64, [size R, size C]> {}
     mut tensor<f64, [size R, size C]> nz ← tensor<f64, [size R, size C]> {}
@@ -99,8 +89,8 @@ main args args {
     mut tensor<i32, [size R, size C]> nS_row ← tensor<i32, [size R, size C]> {}
     mut tensor<i32, [size R, size C]> nN_row ← tensor<i32, [size R, size C]> {}
 
-    # This flat aquaplanet has uniform depth, no land relief and open edges.
-    # Ghost-filled static bed and sill feed the evolving effective bed and sills.
+    # ↤ builds the recipe from listed values. This aquaplanet has uniform depth,
+    # no land relief and open edges; ghost-filled bed and sill set terrain.
     let tensor<f64, [8]> recipe ↤ [params.AQUA_DEPTH ↦ f64, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
     mut tensor<f64, [size R, size C]> bed_raw ← tensor<f64, [size R, size C]> {}
     mut tensor<f64, [size R, size C]> bed_static ← tensor<f64, [size R, size C]> {}
@@ -112,8 +102,8 @@ main args args {
     mut tensor<f64, [size R, size C]> sill_y ← tensor<f64, [size R, size C]> {}
     mut tensor<f64, [size R, size C]> open_y ← tensor<f64, [size R, size C]> {}
 
-    # ha, hb and hc are state buffers, each with depth and three momentum planes.
-    # Other planes hold fluxes, rhs, interpolation, clock and diagnostic scratch.
+    # ha, hb and hc hold depth and three momentum planes; others are flux, rhs,
+    # interpolation, clock and diagnostic scratch.
     mut tensor<f64, [size R, size C]> ha ← tensor<f64, [size R, size C]> {}
     mut tensor<f64, [size R, size C]> hax ← tensor<f64, [size R, size C]> {}
     mut tensor<f64, [size R, size C]> hay ← tensor<f64, [size R, size C]> {}
@@ -155,6 +145,7 @@ main args args {
     mut tensor<f64, [32]> clock ← tensor<f64, [32]> {}
     mut tensor<f64, [32]> stats ← tensor<f64, [32]> {}
 
+    # do device runs work on the selected device; catch handles its failure.
     do device {
         sphere.cell_geometry(prm, mut nx, mut ny, mut nz, mut area, mut inv_ds)
         sphere.face_geometry(prm, mut xn_x, mut xn_y, mut xn_z, mut x_len, mut yn_x, mut yn_y, mut yn_z, mut y_len)
@@ -187,31 +178,26 @@ main args args {
     let list<f64> ck0 ← clock.flatten()
     let list<f64> st0 ← stats.flatten()
 
-    # Initial diagnostics capture area, mass, edge-ghost and seam checks, plus
-    # the initial CFL rate and timestep. Per step the
-    # launch graph rotates ha into hb by a Coriolis half-step, computes fluxes
-    # and rhs from hb, then combines into ha for SSP-RK2 stage one. Fluxes and
-    # rhs from ha feed stage two into hc; a second half-rotation writes hc back
-    # to ha. The finished state sets the CFL rate, advances the clock, updates
-    # kinematics, then refreshes effective bed and sills from potential. This
-    # sequence repeats inside the device loop; readback occurs after it ends.
+    # exclusive visits each requested step once. Initial area/mass and edge-
+    # ghost/seam checks plus CFL values are retained for the first report.
+    # Each exclusive iteration half-rotates ha into hb; hb supplies stage one,
+    # whose result is ha. Stage two uses fluxes and rhs from ha and combines
+    # with retained hb as its base into hc. The second half-rotation returns hc
+    # to ha. That state sets CFL, advances the clock, updates kinematics and
+    # refreshes effective bed and sills via potential before the loop repeats.
     do device {
         for exclusive steps {
-            # Rotate the starting state ha by half a Coriolis step into hb.
             kernels.combine(prm, clock, 2, kind, dr_r0, dr_r1, dr_c0, dr_c1, wtx, wty, area, nx, ny, nz, x_mass, x_rx, x_ry, x_rz, ha, hax, hay, haz, hc, hcx, hcy, hcz, mut hb, mut hbx, mut hby, mut hbz)
-            # Stage one computes fluxes and rhs from hb and writes the update to ha.
             kernels.flux_x(prm, hb, hbx, hby, hbz, bed, sill_x, open_x, xn_x, xn_y, xn_z, x_len, mut xfm, mut xfqx, mut xfqy, mut xfqz, mut xpl, mut xpr)
             kernels.flux_y(prm, hb, hbx, hby, hbz, bed, sill_y, open_y, yn_x, yn_y, yn_z, y_len, mut yfm, mut yfqx, mut yfqy, mut yfqz, mut ypl, mut ypr)
             kernels.rhs_x(prm, hb, bed, src_row, src_col, fe_col, nW_col, nE_col, mx_row, mx_col, mx_code, xn_x, xn_y, xn_z, x_len, xfm, xfqx, xfqy, xfqz, xpl, xpr, yfm, yfqx, yfqy, yfqz, mut x_mass, mut x_rx, mut x_ry, mut x_rz)
             kernels.rhs_y(prm, hb, bed, src_row, src_col, fn_row, nS_row, nN_row, my_row, my_col, my_code, yn_x, yn_y, yn_z, y_len, yfm, yfqx, yfqy, yfqz, ypl, ypr, xfm, xfqx, xfqy, xfqz, mut x_mass, mut x_rx, mut x_ry, mut x_rz)
             kernels.combine(prm, clock, 0, kind, dr_r0, dr_r1, dr_c0, dr_c1, wtx, wty, area, nx, ny, nz, x_mass, x_rx, x_ry, x_rz, hc, hcx, hcy, hcz, hb, hbx, hby, hbz, mut ha, mut hax, mut hay, mut haz)
-            # Stage two uses ha and writes its result into hc.
             kernels.flux_x(prm, ha, hax, hay, haz, bed, sill_x, open_x, xn_x, xn_y, xn_z, x_len, mut xfm, mut xfqx, mut xfqy, mut xfqz, mut xpl, mut xpr)
             kernels.flux_y(prm, ha, hax, hay, haz, bed, sill_y, open_y, yn_x, yn_y, yn_z, y_len, mut yfm, mut yfqx, mut yfqy, mut yfqz, mut ypl, mut ypr)
             kernels.rhs_x(prm, ha, bed, src_row, src_col, fe_col, nW_col, nE_col, mx_row, mx_col, mx_code, xn_x, xn_y, xn_z, x_len, xfm, xfqx, xfqy, xfqz, xpl, xpr, yfm, yfqx, yfqy, yfqz, mut x_mass, mut x_rx, mut x_ry, mut x_rz)
             kernels.rhs_y(prm, ha, bed, src_row, src_col, fn_row, nS_row, nN_row, my_row, my_col, my_code, yn_x, yn_y, yn_z, y_len, yfm, yfqx, yfqy, yfqz, ypl, ypr, xfm, xfqx, xfqy, xfqz, mut x_mass, mut x_rx, mut x_ry, mut x_rz)
             kernels.combine(prm, clock, 1, kind, dr_r0, dr_r1, dr_c0, dr_c1, wtx, wty, area, nx, ny, nz, x_mass, x_rx, x_ry, x_rz, hb, hbx, hby, hbz, ha, hax, hay, haz, mut hc, mut hcx, mut hcy, mut hcz)
-            # Rotate hc by the second half-step, returning the completed state to ha.
             kernels.combine(prm, clock, 3, kind, dr_r0, dr_r1, dr_c0, dr_c1, wtx, wty, area, nx, ny, nz, x_mass, x_rx, x_ry, x_rz, hc, hcx, hcy, hcz, hb, hbx, hby, hbz, mut ha, mut hax, mut hay, mut haz)
             kernels.cell_rate(prm, ha, hax, hay, haz, inv_ds, mut scratch)
             kernels.wave_speed(scratch, mut clock)
@@ -236,6 +222,7 @@ main args args {
     let f64 area_ppb ← (st[params.ST_AREA ↦ int] ÷ sphere_area - 1.0) * 1000000000.0
     let f64 mass_ppb ← (st[params.ST_MASS ↦ int] ÷ (sphere_area * depth) - 1.0) * 1000000000.0
     let f64 cfl_dt ← (params.CFL ↦ f64) ÷ ck[params.CLK_RATE ↦ int]
+    # § marks inserted values in these formatted report templates.
     print "global-flood,grid,C§,ghost,§,rows,§,cols,§"(n, params.GHOST, 6 * p, p)
     print "global-flood,area-error-ppb,§"((area_ppb + 0.5) ↦ int via floor)
     print "global-flood,mass-error-ppb,§"((mass_ppb + 0.5) ↦ int via floor)
@@ -256,6 +243,7 @@ main args args {
         process.exit_process(1)
     }
 
+    # Device reductions after stepping and flattened readback provide final reports.
     let list<f64> st2 ← stats.flatten()
     let list<f64> ck2 ← clock.flatten()
     let f64 final_mass_ppb ← (st2[params.ST_MASS ↦ int] ÷ (sphere_area * depth) - 1.0) * 1000000000.0
