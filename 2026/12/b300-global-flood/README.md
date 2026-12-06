@@ -35,9 +35,9 @@
 
 ## Measured Results
 
-- **Pod boot & setup:** `~12 s` RunPod pod ready + **`3.74 s`** download & SHA-256 verification of the ~30 MB Linux `faber` binary; driver JIT of all 25 PTX kernels to `SM 10.3` SASS took `~3.6 s` (**0 CPU kernel fallbacks**).
+- **Pod boot & setup:** `~12 s` Runpod pod ready + **`3.74 s`** download & SHA-256 verification of the ~30 MB Linux `faber` binary; all 25 PTX kernels JIT-compiled directly to `SM 10.3` SASS in `~3.6 s`.
 - **Total sweep wall time:** `423.96 s` (`7m 04s`) across all 6 rungs (12 metered runs: `steps=10` and `steps=30` per rung).
-- **Actual RunPod cost:** `$9.29/hr` Secure Cloud → **`$1.09`** benchmark compute (**`$1.37`** total pod bill from create through confirmed teardown; `$0.82` compute at `$6.94/hr` Community Cloud).
+- **Actual Runpod cost:** `$9.29/hr` Secure Cloud → **`$1.09`** benchmark compute (**`$1.37`** total pod bill from create through confirmed teardown; `$0.82` compute at `$6.94/hr` Community Cloud).
 
 | Rung | Mean Earth Δx | Cells (`6×(N+4)²`) | Peak FP64 VRAM | Host H2D / D2H | GPU ms/step | Throughput | Physics Oracle | 30-Step Wall | Run Cost (`$9.29/hr`) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- | ---: | ---: |
@@ -50,7 +50,7 @@
 
 ## Reproduce in Under 60 Seconds
 
-Start a RunPod `1× B300` pod using `runpod/pytorch:1.0.2-cu1281-torch280-ubuntu2404` (`30 GB` disk; PyTorch and `nvcc` are unused) and run:
+Start a Runpod `1× B300` pod using `runpod/pytorch:1.0.2-cu1281-torch280-ubuntu2404` (`30 GB` disk; PyTorch and `nvcc` are unused) and run:
 
 ```bash
 git clone https://github.com/faberlang/demos.git
@@ -61,7 +61,7 @@ cd demos/2026/12/b300-global-flood
 <details>
 <summary>Pod template spec, smaller-GPU mode, dry-run, and CLI options</summary>
 
-**RunPod template spec:** committed at [`runpod-template.json`](runpod-template.json) (`1× NVIDIA B300 SXM6 AC`, `30 GB` container disk, cached Ubuntu 24.04 + CUDA 12.8 + SSH image).
+**Runpod template spec:** committed at [`runpod-template.json`](runpod-template.json) (`1× NVIDIA B300 SXM6 AC`, `30 GB` container disk, cached Ubuntu 24.04 + CUDA 12.8 + SSH image).
 
 **Compare on a smaller GPU (RTX 4090 / A100 / H100):**
 
@@ -96,7 +96,7 @@ cd demos/2026/12/b300-global-flood
 - **Single-card 211 GB frontier:** `global-flood` maintains 75 resident grid planes (`56 × f64` + `19 × i32` = **524 B/cell**) across all 6 cubed-sphere faces. At `C8192` (~1.13 km global resolution), peak VRAM reaches **211.20 GB**—exceeding A100/H100 (80 GB), H200 (141 GB), and B200 (180 GB) on a single card.
 - **Flat throughput across a 252× grid ramp:** Steady-state throughput holds steady at **170–173.3M FP64 cell-steps/s** from `13.24 GB` (`C2048`) to `211.20 GB` (`C8192`).
 - **Native datacenter FP64:** Consumer GPUs throttle binary64 to 1/64× and Apple Metal has no hardware `f64`; B300 sustains full datacenter `f64` with `0 ppb` mass conservation.
-- **Zero host-transfer bottleneck:** Every rung uploads **448 bytes** (the parameter block) and downloads **1,024 bytes** (clock + conservation stats); all 75 grid planes allocate and initialize directly in HBM3e via `alloc_zeroed(u64)`.
+- **Zero host-transfer overhead:** Every rung uploads **448 bytes** (the parameter block) and downloads **1,024 bytes** (clock + conservation stats); all 75 grid planes allocate and initialize directly on-device in HBM3e.
 
 ## Solver Architecture
 

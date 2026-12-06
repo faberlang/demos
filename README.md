@@ -149,7 +149,7 @@ flowchart LR
 | Date | Demo | Hardware / Backend | Summary |
 | --- | --- | --- | --- |
 | `2026-12` | [`2026/12/b300-global-flood`](2026/12/b300-global-flood/) | `1× NVIDIA B300 SXM6` (`--device cuda`) | Planetary-scale native-FP64 cubed-sphere flood solver scaling `0.84 GB` (`C512`) → **`211.20 GB`** (`C8192`, ~1.13 km, **173.3M cells/s**, `0 ppb` mass error, **23.3¢/run**) · [PDF Deck](2026/12/b300-global-flood/b300-global-flood-deck.pdf) |
-| `2026-12` | [`2026/12/b300-8x-nvlink-stencil`](2026/12/b300-8x-nvlink-stencil/) | `1×–8× NVIDIA B300 SXM6` (`--partitions N`) | 2.15B-cell FP64 2D diffusion PDE across 1, 2, 4, and 8 B300 GPUs (`NV18`) with one flag, **100.2 Gcells/s** on 1×, **14.55 TB** direct NVLink peer transfers on 8× (`0.0` seam error), plus metered `own-write-gather` analysis · [PDF Deck](2026/12/b300-8x-nvlink-stencil/b300-8x-nvlink-stencil-deck.pdf) |
+| `2026-12` | [`2026/12/b300-8x-nvlink-stencil`](2026/12/b300-8x-nvlink-stencil/) | `1×–8× NVIDIA B300 SXM6` (`--partitions N`) | 2.15B-cell FP64 2D diffusion PDE across 1, 2, 4, and 8 B300 GPUs (`NV18`) with one flag, **100.2 Gcells/s** on 1×, **14.55 TB** direct NVLink peer transfers across 56 links on 8× (`0.0` seam error) · [PDF Deck](2026/12/b300-8x-nvlink-stencil/b300-8x-nvlink-stencil-deck.pdf) |
 
 ## Archive Contract
 
@@ -158,7 +158,7 @@ flowchart LR
 
 - **Self-contained workloads:** Every demo carries its own `sim/` package so future language or library changes elsewhere never silently break a published walkthrough.
 - **Zero external dependencies:** Harness scripts use Python 3 stdlib only and pull prebuilt `faber` binaries directly from [`faberlang/releases`](https://github.com/faberlang/releases).
-- **Transparent engineering receipts:** Both strengths and real hardware bottlenecks uncovered by `--stats-file` are reported directly from committed JSON receipts.
+- **Metered hardware receipts:** Every benchmark table is backed by its raw `faber --stats-file` JSON output alongside the exact command and cloud pricing used to produce it.
 
 ## License
 

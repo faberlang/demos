@@ -1026,13 +1026,8 @@ kernel rhs_y<size R, size C>(tensor<f64, [32]> prm, tensor<f64, [R, C]> cur_h, t
 # Unified Strang rotation + SSP-RK2 stage kernel (`mode`: 0 = stage 1 [no base
 # load, no friction], 1 = stage 2 [0.5 base + 0.5 cur + Manning friction],
 # 2 = Strang pre-rotation [Omega_start], 3 = Strang post-rotation [Omega_end]).
-#
-# Kept as one entry point because `device_program` currently creates one
-# LaunchUnit per kernel function (splitting into separate `coriolis_rotate` and
-# `rk_stage` kernels trips a false E0491 cycle on `flux_x -> rhs_x -> rk_stage
-# -> flux_x`). Because `mode` is grid-uniform, every warp takes only its own
-# branch: rotation modes never load mass/rhs/area/cur (~58 GB/step saved at
-# C8192), and stage 1 never loads base (~13 GB/step saved).
+# Because `mode` is grid-uniform, every warp takes only its active branch:
+# rotation modes skip mass/rhs/area/cur loads, and stage 1 skips base loads.
 @ public
 kernel combine<size R, size C>(tensor<f64, [32]> prm, tensor<f64, [32]> clock, i32 mode, tensor<i32, [R, C]> kind, tensor<i32, [R, C]> dr_r0, tensor<i32, [R, C]> dr_r1, tensor<i32, [R, C]> dr_c0, tensor<i32, [R, C]> dr_c1, tensor<f64, [R, C]> wtx, tensor<f64, [R, C]> wty, tensor<f64, [R, C]> area, tensor<f64, [R, C]> nx, tensor<f64, [R, C]> ny, tensor<f64, [R, C]> nz, tensor<f64, [R, C]> mass, tensor<f64, [R, C]> rx, tensor<f64, [R, C]> ry, tensor<f64, [R, C]> rz, tensor<f64, [R, C]> base_h, tensor<f64, [R, C]> base_qx, tensor<f64, [R, C]> base_qy, tensor<f64, [R, C]> base_qz, tensor<f64, [R, C]> cur_h, tensor<f64, [R, C]> cur_qx, tensor<f64, [R, C]> cur_qy, tensor<f64, [R, C]> cur_qz, mut tensor<f64, [R, C]> out_h, mut tensor<f64, [R, C]> out_qx, mut tensor<f64, [R, C]> out_qy, mut tensor<f64, [R, C]> out_qz) → void {
     let f64 dt ← clock[CLK_DT]
