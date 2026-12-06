@@ -2,17 +2,19 @@
 locale = "en"
 
 +++ faber
-# Overview and reading guide. The first header selects English comments; the
-# second begins Faber code. `const` names fixed values, while runtime values
-# are bound inside kernels. Declarations put type before name; `mut` marks
-# bindings or tensor parameters that may be assigned. `≡`/`≢` mean equal/not
-# equal, ordered comparisons use glyphs such as `≺` and `≽`, and `✓`/`✗`
-# select the true/false ternary branch. `↦ type via floor ⊥ value` converts
-# with a fallback if conversion fails. A `kernel< size R, size C >` can work
-# over tensors whose dimensions are supplied at launch. `for from tensor at
-# [i, j] thread lane let ?` visits tensor positions in lanes; discarded `let
-# ?` means no lane result is retained. `tensor[[i, j]]` reads or writes its
-# element at those two indices.
+# Overview and reading guide. `+++ toml` opens the metadata header; `locale`
+# selects the language of Faber's user-facing messages. `+++ faber` opens the
+# Faber source. `const` names fixed values with compile-time `=`, while
+# `let`/`mut` declares runtime values and `←` assigns them. Declarations put
+# type before name; `mut` marks bindings or tensor parameters that may be
+# assigned. `≡`/`≢` mean equal/not equal, ordered comparisons use glyphs such
+# as `≺` and `≽`, and `✓`/`✗` select the true/false ternary branch. `↦ type
+# via floor ⊥ value` converts with a fallback if conversion fails. A
+# `kernel< size R, size C >` can work over tensors whose dimensions are
+# supplied at launch. `for from tensor at [i, j] thread lane let ?` visits
+# tensor positions in lanes; the trailing `let` names the lane's element
+# binder, and `let ?` discards that binder when the lane only writes.
+# `tensor[[i, j]]` reads or writes its element at those two indices.
 #
 # GRID. Equiangular gnomonic cubed sphere, C`N`: six faces of N x N cells.
 # Face f has an outward centre axis c_f and tangent axes a_f (column
@@ -41,7 +43,7 @@ locale = "en"
 # Ghosts outside in both coordinates are corner ghosts; they are inert because
 # stencils run along one grid line at a time (x along rows, y along columns).
 #
-# CELL AND FACE GEOMETRY. Each interior cell stores a unit centre direction,
+# FACES OF CELLS. Each interior cell stores a unit centre direction,
 # spherical area in square metres, and inv_ds, longest great-circle edge
 # length divided by area. The bed is the cell's bottom elevation; the sill is
 # the controlling bed elevation at a face, used when determining whether water
