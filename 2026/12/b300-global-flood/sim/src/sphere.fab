@@ -2,11 +2,21 @@
 locale = "en"
 
 +++ faber
-# Global flood: the cubed-sphere grid, its geometry planes and its seam tables.
+# Overview and reading guide. The first header selects English comments; the
+# second begins Faber code. `const` names fixed values, while runtime values
+# are bound inside kernels. Declarations put type before name; `mut` marks
+# bindings or tensor parameters that may be assigned. `≡`/`≢` mean equal/not
+# equal, ordered comparisons use glyphs such as `≺` and `≽`, and `✓`/`✗`
+# select the true/false ternary branch. `↦ type via floor ⊥ value` converts
+# with a fallback if conversion fails. A `kernel< size R, size C >` can work
+# over tensors whose dimensions are supplied at launch. `for from tensor at
+# [i, j] thread lane let ?` visits tensor positions in lanes; discarded `let
+# ?` means no lane result is retained. `tensor[[i, j]]` reads or writes its
+# element at those two indices.
 #
 # GRID. Equiangular gnomonic cubed sphere, C`N`: six faces of N x N cells.
-# Face f has an outward centre axis c_f and tangent axes a_f (the column
-# direction, angle alpha) and b_f (the row direction, angle beta), with
+# Face f has an outward centre axis c_f and tangent axes a_f (column
+# direction, angle alpha) and b_f (row direction, angle beta), with
 # c_f x a_f = b_f. A point at (alpha, beta), alpha, beta in [-pi/4, pi/4], is
 # normalize(c_f + tan(alpha) a_f + tan(beta) b_f). Coordinate lines are great
 # circles. Cell (lr, lc) spans alpha in [-pi/4 + lc D, -pi/4 + (lc + 1) D] and
@@ -24,41 +34,39 @@ locale = "en"
 # columns, P = N + 2G, G = GHOST: face f is the block of rows
 # [fP, (f + 1)P); inside it local row lr = r - fP - G and local column
 # lc = c - G, interior when both are in [0, N). The G-wide ring around each
-# block holds ghost cells. A ghost with exactly one local coordinate outside
-# [0, N) is an EDGE ghost: a copy of the neighbouring face's cell under it
-# (table `src_row`/`src_col`). A ghost with both outside is a CORNER ghost:
-# inert, never read, because every stencil runs along one grid line at a time
-# (x stencils along rows, y stencils along columns).
+# block holds ghosts. A ghost with exactly one local coordinate outside
+# [0, N) is an edge ghost. Its geometric continuation centre is projected
+# onto the neighbouring face; the source table identifies the containing
+# cell, while interpolation tables may instead combine four donor cells.
+# Ghosts outside in both coordinates are corner ghosts; they are inert because
+# stencils run along one grid line at a time (x along rows, y along columns).
 #
-# FACES OF CELLS (fluxes, edge geometry, sills). Two planes per quantity in
-# the same panel layout: the x-face plane at (r, c) is the WEST face of cell
-# (r, c), between columns c - 1 and c, normal pointing along +a (east);
-# valid for interior rows and lc in [0, N]. The y-face plane at (r, c) is the
-# SOUTH face of cell (r, c), between rows r - 1 and r, normal along +b
-# (north); valid for interior columns and lr in [0, N]. Everything else is 0.
+# CELL AND FACE GEOMETRY. Each interior cell stores a unit centre direction,
+# spherical area in square metres, and inv_ds, longest great-circle edge
+# length divided by area. Non-interior cells have zero area and inv_ds. Face
+# planes store the unit normal and edge length: the x-face is the west edge
+# between columns c-1 and c, oriented +a; the y-face is the south edge between
+# rows r-1 and r, oriented +b. Only the ranges documented by these plane
+# meanings are populated; other entries are zero.
 #
-# SEAMS. A face on a cube edge (x-face with lc = 0 or N, y-face with lr = 0
-# or N) is seen by both faces. Each side computes its own flux there from its
-# own ghosts, and the two copies differ (the ghost cells only approximate the
-# neighbour's cells: grid lines kink across a cube edge). Conservation needs
-# one value, so the update uses the symmetric mean of the two copies through
-# the mirror tables (`mx_*`, `my_*`): code 0 off seams, else
-# (axis + 1) + 2 * opposite, axis 0 for an x-face plane and 1 for a y-face
-# plane, opposite 1 when the two normals point opposite ways: 1 x same,
-# 2 y same, 3 x opposite, 4 y opposite. The mean is
-# F = 1/2 (F_own + s F_mirror) with s = -1 when opposite. Both sides then hold
-# bit-identical values. Codes are never negative: the native CPU lane engine
-# converts a negative i32 to f64 as unsigned (-1 becomes 4294967295), a
-# compiler defect; keep every integer table non-negative until it is fixed.
+# SEAMS AND FLUX ORIENTATION. A seam is a cube-edge face represented on both
+# adjoining faces. Each side computes a flux using its own ghost geometry, so
+# the two values need not agree. Mirror row/column tables locate the other
+# representation; code zero means not a seam. Nonzero codes encode axis
+# (1=x, 2=y) plus twice the opposite-normal flag (0 same, 1 opposite), giving
+# 1 x same, 2 y same, 3 x opposite, 4 y opposite. The consumer averages the
+# local flux with the mirrored flux, negating the latter for opposite normals;
+# both seam copies then agree. Keep codes non-negative: native CPU conversion
+# of negative i32 to f64 treats -1 as unsigned 4294967295.
 #
 # Geometry is computed on the device, one lane per panel cell, so building a
 # high-resolution grid is a parallel kernel, not a host loop. Everything here
-# is scalar f64: a `vector` or class value constructed inside a kernel body
-# sends the kernel to the interpreted lane engine (ENGINE002 "kernel body
-# construct statement"), so 3-vectors are passed and returned per component.
+# is scalar f64: a vector or class constructed inside a kernel body selects
+# the interpreted lane engine (ENGINE002); 3-vectors are passed and returned
+# componentwise.
 
-# Local literal copies of params.PRM_* / params.CLK_* slots so the kernel
-# bounds prover proves constant prm[slot] / clock[slot] accesses statically.
+# Fixed indices into the runtime parameter and clock tensors. Keeping these
+# numeric indices literal lets the kernel bounds checker verify each access.
 const i32 PRM_N = 0
 
 const i32 PRM_G = 1
@@ -456,14 +464,9 @@ kernel face_geometry<size R, size C>(tensor<f64, [32]> prm, mut tensor<f64, [R, 
 
 # --- Entry kernels: neighbour tables ---------------------------------------------------
 
-# The +/-1 panel coordinates the update reads at, as tables (GF12, GAPS.md):
-# the native CPU engine declines a tensor read at an arithmetic-derived index
-# ("shader function"), while a table-sourced index is native (fill_ghosts).
-# Per cell: the column of its source cell's east face and east neighbour,
-# the row of its north face and north neighbour, the column of its source
-# cell's west neighbour and the row of its south neighbour; the other
-# coordinate of each is the source cell's own (src_row / src_col). Corner
-# ghosts get their own position: kind 2 lanes never read through them.
+# Panel neighbour-index tables. Update kernels use these precomputed adjacent
+# positions for face and cell reads. The source coordinates come from
+# ghost_sources; corner entries clamp at the panel edge and are never read.
 @ public
 kernel neighbour_tables<size R, size C>(tensor<f64, [32]> prm, tensor<i32, [R, C]> src_row, tensor<i32, [R, C]> src_col, mut tensor<i32, [R, C]> fe_col, mut tensor<i32, [R, C]> fn_row, mut tensor<i32, [R, C]> nW_col, mut tensor<i32, [R, C]> nE_col, mut tensor<i32, [R, C]> nS_row, mut tensor<i32, [R, C]> nN_row) → void {
     let f64 cols ← prm[PRM_COLS] - 1.0
@@ -485,11 +488,11 @@ kernel neighbour_tables<size R, size C>(tensor<f64, [32]> prm, tensor<i32, [R, C
 
 # --- Entry kernels: seam tables ------------------------------------------------------
 
-# Per cell: the panel cell an update lane computes. Interior cells point at
-# themselves; an edge ghost points at the neighbouring face's cell containing
-# the ghost's centre (extended past the cube edge, re-projected); a corner
-# ghost points at itself and has kind 2. kind: 0 interior, 1 edge ghost,
-# 2 corner. Computed geometrically, not from a hand-written edge table.
+# For each panel position, interior cells source themselves. An edge ghost's
+# source is the neighbouring face cell containing its projected continuation
+# centre; it is a useful containing-cell reference, not necessarily the value
+# used for filling. Corner ghosts source themselves and have kind 2; kinds 0,
+# 1, and 2 denote interior, edge ghost, and corner ghost respectively.
 @ public
 kernel ghost_sources<size R, size C>(tensor<f64, [32]> prm, mut tensor<i32, [R, C]> src_row, mut tensor<i32, [R, C]> src_col, mut tensor<i32, [R, C]> kind) → void {
     let f64 n ← prm[PRM_N]
@@ -531,18 +534,13 @@ kernel ghost_sources<size R, size C>(tensor<f64, [32]> prm, mut tensor<i32, [R, 
     }
 }
 
-# The ghost-fill interpolation tables (the ghost-fill ruling 2026-11-08).
-# Per edge ghost: the four donor cells -- the 2x2 block of donor-panel cells
-# whose CENTRES bracket the ghost's continuation centre (the containing cell
-# plus the half-cell side the point is on) -- as two row tables (dr_r0,
-# dr_r1 = dr_r0 + 1) and two column tables (dr_c0, dr_c1 = dr_c0 + 1), and
-# the separable bilinear weights (wtx, wty). Depth, the reconstruction bed
-# and momentum are filled with the same weights, so the surface stays
-# exactly flat at rest; wherever any donor is dry the fill falls back to a
-# plain copy from the block-corner donor (a dry donor's surface is its bed,
-# not sea level). Interior and corner lanes get their own coordinate in
-# r0/c0 (so a plain read of [[dr_r0, dr_c0]] is the lane's own cell) and
-# inert r1/c1.
+# For edge ghosts, these tables select the four neighbouring-face donor cell
+# centres bracketing the projected continuation centre. `wtx` and `wty` give
+# separable bilinear weights. The fill consumer applies the same weights to
+# depth, bed reconstruction, and momentum so a flat resting surface remains
+# flat. If any donor is dry, it copies from the block-corner donor instead:
+# dry surface equals bed, not sea level. Interior and corner lanes point r0/c0
+# at themselves; r1/c1 are inert there.
 @ public
 kernel ghost_interp_tables<size R, size C>(tensor<f64, [32]> prm, mut tensor<i32, [R, C]> dr_r0, mut tensor<i32, [R, C]> dr_r1, mut tensor<i32, [R, C]> dr_c0, mut tensor<i32, [R, C]> dr_c1, mut tensor<f64, [R, C]> wtx, mut tensor<f64, [R, C]> wty) → void {
     let f64 n ← prm[PRM_N]
@@ -607,11 +605,9 @@ kernel ghost_interp_tables<size R, size C>(tensor<f64, [32]> prm, mut tensor<i32
     }
 }
 
-# One part of the mirror of a seam face whose midpoint is the unit point
-# (px, py, pz), on a face whose own side is high (east/north) when high = 1;
-# (ox, oy, oz) is a point just outside that face. part 0: the mirror's panel
-# row, 1: its column, 2: its code. Kernels cannot return a class without
-# leaving the native engine, so the three results are three calls.
+# Return one component of the seam mirror lookup: panel row, column, or
+# orientation code. The adjacent face is identified by projecting just beyond
+# the shared edge; the edge midpoint alone belongs equally to both faces.
 kernel mirror_part(tensor<f64, [32]> prm, f64 high, f64 ox, f64 oy, f64 oz, f64 px, f64 py, f64 pz, f64 part) → f64 {
     let f64 n ← prm[PRM_N]
     let f64 delta ← prm[PRM_DELTA]
