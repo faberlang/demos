@@ -31,7 +31,7 @@ DEFAULT_CACHE_DIR = DEMO_DIR / ".cache"
 DEFAULT_OUT_DIR = DEMO_DIR / "out"
 
 RELEASES_BASE = "https://github.com/faberlang/releases/releases/download"
-DEFAULT_RELEASE_TAG = "faber-edge"
+DEFAULT_RELEASE_TAG = "faber-v1.33.0"
 COLS = 65536
 
 

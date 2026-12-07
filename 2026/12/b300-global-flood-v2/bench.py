@@ -35,7 +35,7 @@ DEFAULT_CACHE_DIR = DEMO_DIR / ".cache"
 DEFAULT_OUT_DIR = DEMO_DIR / "out"
 
 RELEASES_BASE = "https://github.com/faberlang/releases/releases/download"
-DEFAULT_RELEASE_TAG = "faber-edge"
+DEFAULT_RELEASE_TAG = "faber-v1.33.0"
 
 # Earth constants (matching sim/src/params.fab)
 EARTH_RADIUS_KM = 6371.0
@@ -465,7 +465,7 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--steps-hi", type=int, default=30, help="High step count for 2-point slope")
     p.add_argument("--device", choices=["auto", "cuda", "cpu"], default="auto", help="Execution device")
     p.add_argument("--threads", type=int, default=None, help="CPU worker threads when --device cpu")
-    p.add_argument("--release", type=str, default=DEFAULT_RELEASE_TAG, help="faberlang/releases tag (default: faber-edge)")
+    p.add_argument("--release", type=str, default=DEFAULT_RELEASE_TAG, help="faberlang/releases tag (default: faber-v1.33.0)")
     p.add_argument("--faber-bin", type=str, default=None, help="Path to an existing faber binary")
     p.add_argument("--hourly-rate", type=float, default=None, help="GPU hourly rate in USD for cost reporting")
     p.add_argument("--cache-dir", type=Path, default=DEFAULT_CACHE_DIR, help="Binary cache directory")

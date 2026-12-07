@@ -32,7 +32,7 @@ DEFAULT_CACHE_DIR = DEMO_DIR / ".cache"
 DEFAULT_OUT_DIR = DEMO_DIR / "out"
 
 RELEASES_BASE = "https://github.com/faberlang/releases/releases/download"
-DEFAULT_RELEASE_TAG = "faber-edge"
+DEFAULT_RELEASE_TAG = "faber-v1.33.0"
 HIDDEN_K = 16384
 
 
@@ -78,15 +78,21 @@ def ensure_faber(release_tag: str, cache_dir: Path, explicit_bin: str | None) ->
         return p, {"source": "local", "path": str(p), "version": ver}
 
     triple = target_triple()
-    manifest_url = f"{RELEASES_BASE}/{release_tag}/edge-{triple}.json"
-    manifest = json.loads(fetch_bytes(manifest_url).decode("utf-8"))
-    archive_name = manifest["archive"]
-    expected_sha = manifest["sha256"]
+    base = f"{RELEASES_BASE}/{release_tag}"
+    edge_sha = ""
+    if release_tag == "faber-edge":
+        manifest = json.loads(fetch_bytes(f"{base}/edge-{triple}.json").decode("utf-8"))
+        archive_name = manifest["archive"]
+        expected_sha = manifest["sha256"]
+        edge_sha = manifest.get("sha", "")
+    else:
+        archive_name = f"{release_tag}-{triple}.tar.gz"
+        expected_sha = fetch_bytes(f"{base}/{archive_name}.sha256").decode("utf-8").strip().split()[0].lower()
     install_dir = cache_dir / f"{release_tag}-{expected_sha[:12]}"
     faber_bin = install_dir / "faber"
     if not faber_bin.exists():
         tar_path = cache_dir / archive_name
-        download_file(f"{RELEASES_BASE}/{release_tag}/{archive_name}", tar_path)
+        download_file(f"{base}/{archive_name}", tar_path)
         actual_sha = sha256_file(tar_path)
         if actual_sha.lower() != expected_sha.lower():
             tar_path.unlink(missing_ok=True)
@@ -105,7 +111,7 @@ def ensure_faber(release_tag: str, cache_dir: Path, explicit_bin: str | None) ->
         "source": f"github.com/faberlang/releases/{release_tag}",
         "archive": archive_name,
         "sha256": expected_sha,
-        "edge_sha": manifest.get("sha", ""),
+        "edge_sha": edge_sha,
         "version": ver,
     }
 
