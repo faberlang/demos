@@ -1,0 +1,879 @@
++++ toml
+locale = "en"
+
++++ faber
+# EXL3 trellis-coded quantization (QTIP / ExLlamaV3 codec).
+#
+# Public import: import from "gradus:quant/exl3" let exl3
+#
+# --- Contract ------------------------------------------------------------
+#
+# Single-source device-neutral EXL3 implementation (CPU, Metal, CUDA):
+#   - Procedural bit-exact IEEE-754 f16 codebooks: 3INST (0), MCG (1), MUL1 (2)
+#   - 16x16 tail-biting trellis tile reconstruction into native tensor<u16>
+#   - Race-free two-pass Kronecker block-128 Walsh-Hadamard transform (H_8 x H_16)
+#   - Fused on-the-fly K=4 MUL1 Split-K GEMV (coalesced, output-tile-sharded
+#     slab, generic runtime-K checked, and 32-row warp-coalesced owned-slab
+#     K=16384 layout for zero-halo multi-GPU partitioning)
+
+# Codebook identifiers.
+@ public
+const i32 CODEBOOK_3INST = 0
+
+@ public
+const i32 CODEBOOK_MCG = 1
+
+@ public
+const i32 CODEBOOK_MUL1 = 2
+
+# Normalization constant 1 / sqrt(128) for block-128 Walsh-Hadamard transform.
+@ public
+const f32 INV_SQRT_128 = 0.08838834764831845
+
+# Exact IEEE-754 f32 values for EXL3 MUL1:
+#   f16_from_bits(0x6400 + bsum) * f16(0x1eee) + f16(0xc931)
+# equals
+#   f32_from_bits(0x4B000000 + bsum) * MUL1_K_INV + MUL1_K_BIAS_32
+# rounded to f16 with 0/65,536 bit differences, because 0x4B000000 is exact
+# 2^23 = 8388608.0 (ULP = 1.0), 8388608 * (887 / 2^17) = 56768.0 is exact,
+# and MUL1_K_BIAS_32 = -10.3828125 - (8388608 - 1024) * 0.00676727294921875
+# = -56771.453125 is exact in binary f32.
+@ public
+const f32 MUL1_K_INV = 0.00676727294921875
+
+@ public
+const f32 MUL1_K_BIAS = -10.3828125
+
+@ public
+const f32 MUL1_K_BIAS_32 = -56771.453125
+
+# -------------------------------------------------------------------------
+# 1. Exact EXL3 Procedural Codebooks (bit-exact IEEE-754 f16)
+# -------------------------------------------------------------------------
+
+@ public
+fn decode_3inst_host(u32 idx) → f16 {
+    let wrapping<u32> w ← (idx ↦ wrapping<u32>) * 89226354 + 64248484
+    let u32 p ← w ↦ u32
+    let u32 h ← p ∧ 2415890431 ∷ u32 ⊻ 996162400 ∷ u32
+    let f16 lo ← (((h ∧ 65535 ∷ u32) ↦ u16 ⊥ 0 ∷ u16) ↦ b16) ↦ f16
+    let f16 hi ← (((h ⇒ 16 ∷ u32) ↦ u16 ⊥ 0 ∷ u16) ↦ b16) ↦ f16
+    return lo + hi
+}
+
+@ public
+fn decode_mcg_host(u32 idx) → f16 {
+    let wrapping<u32> w ← (idx ↦ wrapping<u32>) * 3417055213
+    let u32 p ← w ↦ u32
+    let u32 h ← p ∧ 2415890431 ∷ u32 ⊻ 996162400 ∷ u32
+    let f16 lo ← (((h ∧ 65535 ∷ u32) ↦ u16 ⊥ 0 ∷ u16) ↦ b16) ↦ f16
+    let f16 hi ← (((h ⇒ 16 ∷ u32) ↦ u16 ⊥ 0 ∷ u16) ↦ b16) ↦ f16
+    return lo + hi
+}
+
+@ public
+fn decode_mul1_host(u32 idx) → f16 {
+    let wrapping<u32> w ← (idx ↦ wrapping<u32>) * 2212286765
+    let u32 p ← w ↦ u32
+    let u32 lo ← p ∧ 16711935 ∷ u32
+    let u32 hi ← p ⇒ 8 ∷ u32 ∧ 16711935 ∷ u32
+    let wrapping<u32> s ← ((lo + hi) ↦ wrapping<u32>) * 65537
+    let u32 bsum ← s ↦ u32 ⇒ 16 ∷ u32
+    let u32 fbits ← 1258291200 ∷ u32 + bsum
+    let f32 h ← (fbits ↦ b32) ↦ f32
+    return h.fma(MUL1_K_INV, MUL1_K_BIAS_32) ↦ f16
+}
+
+kernel decode_3inst_f16(u32 idx) → f16 {
+    let wrapping<u32> w ← (idx ↦ wrapping<u32>) * 89226354 + 64248484
+    let u32 p ← w ↦ u32
+    let u32 h ← p ∧ 2415890431 ∷ u32 ⊻ 996162400 ∷ u32
+    let f16 lo ← (((h ∧ 65535 ∷ u32) ↦ u16 ⊥ 0 ∷ u16) ↦ b16) ↦ f16
+    let f16 hi ← (((h ⇒ 16 ∷ u32) ↦ u16 ⊥ 0 ∷ u16) ↦ b16) ↦ f16
+    return lo + hi
+}
+
+kernel decode_mcg_f16(u32 idx) → f16 {
+    let wrapping<u32> w ← (idx ↦ wrapping<u32>) * 3417055213
+    let u32 p ← w ↦ u32
+    let u32 h ← p ∧ 2415890431 ∷ u32 ⊻ 996162400 ∷ u32
+    let f16 lo ← (((h ∧ 65535 ∷ u32) ↦ u16 ⊥ 0 ∷ u16) ↦ b16) ↦ f16
+    let f16 hi ← (((h ⇒ 16 ∷ u32) ↦ u16 ⊥ 0 ∷ u16) ↦ b16) ↦ f16
+    return lo + hi
+}
+
+# Exact EXL3 MUL1 decode: SWAR 4-byte sum + f32_from_bits(0x4B000000 + bsum)
+# avoids both 64-bit int-to-float conversion and u16 range clamps while
+# remaining bit-identical across all 65,536 codebook states.
+kernel decode_mul1_f16(u32 idx) → f16 {
+    let wrapping<u32> w ← (idx ↦ wrapping<u32>) * 2212286765
+    let u32 p ← w ↦ u32
+    let u32 lo ← p ∧ 16711935 ∷ u32
+    let u32 hi ← p ⇒ 8 ∷ u32 ∧ 16711935 ∷ u32
+    let wrapping<u32> s ← ((lo + hi) ↦ wrapping<u32>) * 65537
+    let u32 bsum ← s ↦ u32 ⇒ 16 ∷ u32
+    let u32 fbits ← 1258291200 ∷ u32 + bsum
+    let f32 h ← (fbits ↦ b32) ↦ f32
+    return h.fma(MUL1_K_INV, MUL1_K_BIAS_32) ↦ f16
+}
+
+# Exhaustively decode all 65,536 codebook states of 3INST, MCG, and MUL1
+# into native IEEE-754 f16 bit patterns (u16).
+@ public
+kernel probe_codebooks(tensor<u32, [65536]> dom, mut tensor<u16, [65536]> out_3inst, mut tensor<u16, [65536]> out_mcg, mut tensor<u16, [65536]> out_mul1) → void {
+    for from dom at [i] thread lane {
+        let u32 idx ← i ↦ u32 ⊥ 0 ∷ u32
+        let f16 v0 ← decode_3inst_f16(idx)
+        let f16 v1 ← decode_mcg_f16(idx)
+        let f16 v2 ← decode_mul1_f16(idx)
+        out_3inst[[i]] ← (v0 ↦ b16) ↦ u16
+        out_mcg[[i]] ← (v1 ↦ b16) ↦ u16
+        out_mul1[[i]] ← (v2 ↦ b16) ↦ u16
+    }
+}
+
+# -------------------------------------------------------------------------
+# 2. Exact 16x16 EXL3 Tile Reconstruction (tail-biting + tensor_core_perm)
+# -------------------------------------------------------------------------
+
+kernel fshift16(u32 a, u32 b, i32 shift) → u32 {
+    if shift ≼ 0 then return b ∧ 65535 ∷ u32
+
+    let u32 s ← (shift ∧ 31) ↦ u32 ⊥ 0 ∷ u32
+
+    if shift ≺ 32 {
+        let wrapping<u32> lsw ← (32 ∷ wrapping<u32>) - (s ↦ wrapping<u32>)
+        let u32 ls ← (lsw ↦ u32) ∧ 31 ∷ u32
+        let b32 hi ← a ↦ b32 ⇐ ls
+        let b32 lo ← b ↦ b32 ⇒ s
+        return (hi ∨ lo) ↦ u32 ∧ 65535 ∷ u32
+    }
+
+    return (a ↦ b32 ⇒ s) ↦ u32 ∧ 65535 ∷ u32
+}
+
+@ public
+kernel reconstruct_bits<size In, size Out, size TK, size TN, size W>(tensor<u32, [TK, TN, W]> trellis, mut tensor<u16, [In, Out]> out_bits, i32 bits, i32 cb) → void {
+    assert In ∈ 16 … 65536 and Out ∈ 16 … 65536 and bits ∈ 2 … 4 and cb ∈ 0 … 2 and (TK ↦ int) * 16 ≽ (In ↦ int) and (TN ↦ int) * 16 ≽ (Out ↦ int) and (W ↦ int) ≽ (bits ↦ int) * 8 panic "reconstruct_bits: invalid args"
+
+    for from out_bits at [k, n] thread lane {
+        let i32 kk ← k ↦ i32
+        let i32 nn ← n ↦ i32
+        let i32 tk ← kk / 16
+        let i32 tn ← nn / 16
+        let i32 r ← kk % 16
+        let i32 c ← nn % 16
+        let i32 c_lo ← c % 8
+        let i32 c_hi ← c / 8
+        let i32 r_hi ← r / 8
+        let i32 r_lo ← r % 8
+        let i32 q ← r_lo / 2
+        let i32 r_par ← r_lo % 2
+        let i32 t ← c_lo * 4 + q
+        let i32 sub ← c_hi * 4 + r_hi * 2 + r_par
+        let i32 t_off ← t * 8 + sub
+        let i32 nwords ← bits * 8
+        let i32 b0 ← (t_off + 257) * bits - 16
+        let i32 b1 ← b0 + 16
+        let i32 i0 ← b0 / 32
+        let i32 i1 ← (b1 - 1) / 32
+        let i32 s0 ← (i1 + 1) * 32 - b1
+        let i32 wi0 ← i0 % nwords
+        let i32 wi1 ← i1 % nwords
+        let u32 a ← trellis[[tk, tn, wi0]]
+        let u32 b ← trellis[[tk, tn, wi1]]
+        let u32 idx ← fshift16(a, b, s0 ∧ 31)
+        mut f16 val ← 0.0 ↦ f16
+
+        if cb ≡ CODEBOOK_3INST {
+            val ← decode_3inst_f16(idx)
+        }
+        elif cb ≡ CODEBOOK_MCG {
+            val ← decode_mcg_f16(idx)
+        }
+        else {
+            val ← decode_mul1_f16(idx)
+        }
+
+        out_bits[[k, n]] ← (val ↦ b16) ↦ u16
+    }
+}
+
+# -------------------------------------------------------------------------
+# 3. Block-128 Fast Walsh-Hadamard Transform (H_128 = H_8 x H_16)
+# -------------------------------------------------------------------------
+
+kernel had_sign(u32 m, f32 v) → f32 {
+    let u32 p ← (m ⊻ m ⇒ 1 ∷ u32 ⊻ m ⇒ 2 ∷ u32 ⊻ m ⇒ 3 ∷ u32) ∧ 1 ∷ u32
+    return p ≡ 0 ∷ u32 ✓ v ✗ -v
+}
+
+@ public
+kernel fwht128_pass1_pre<size N>(tensor<f32, [N]> x, tensor<f32, [N]> suh, mut tensor<f32, [N]> tmp) unsafe → void {
+    assert N ≽ 128 and N % 128 ≡ 0 panic "fwht128_pass1_pre: N must be a positive multiple of 128"
+
+    for from tmp at [i] thread lane {
+        let i32 ii ← i ↦ i32
+        let i32 r ← ii ∧ 15
+        let u32 ru ← r ↦ u32 ⊥ 0 ∷ u32
+        let i32 base ← ii - r
+        mut f32 acc ← 0.0 ∷ f32
+
+        for exclusive 16 let j ↦ i32 {
+            let i32 idx ← base + j
+            let u32 ju ← j ↦ u32 ⊥ 0 ∷ u32
+            let f32 v ← x[[idx]] * suh[[idx]]
+            acc ← acc + had_sign(ru ∧ ju, v)
+        }
+
+        tmp[[i]] ← acc
+    }
+}
+
+@ public
+kernel fwht128_pass1_raw<size N>(tensor<f32, [N]> x, mut tensor<f32, [N]> tmp) unsafe → void {
+    assert N ≽ 128 and N % 128 ≡ 0 panic "fwht128_pass1_raw: N must be a positive multiple of 128"
+
+    for from tmp at [i] thread lane {
+        let i32 ii ← i ↦ i32
+        let i32 r ← ii ∧ 15
+        let u32 ru ← r ↦ u32 ⊥ 0 ∷ u32
+        let i32 base ← ii - r
+        mut f32 acc ← 0.0 ∷ f32
+
+        for exclusive 16 let j ↦ i32 {
+            let i32 idx ← base + j
+            let u32 ju ← j ↦ u32 ⊥ 0 ∷ u32
+            acc ← acc + had_sign(ru ∧ ju, x[[idx]])
+        }
+
+        tmp[[i]] ← acc
+    }
+}
+
+@ public
+kernel fwht128_pass2_norm<size N>(tensor<f32, [N]> tmp, mut tensor<f32, [N]> out) unsafe → void {
+    assert N ≽ 128 and N % 128 ≡ 0 panic "fwht128_pass2_norm: N must be a positive multiple of 128"
+
+    for from out at [i] thread lane {
+        let i32 ii ← i ↦ i32
+        let i32 blk ← ii ⇒ 7
+        let i32 rem ← ii ∧ 127
+        let i32 k ← rem ⇒ 4
+        let u32 ku ← k ↦ u32 ⊥ 0 ∷ u32
+        let i32 lane16 ← rem ∧ 15
+        let i32 base ← blk * 128 + lane16
+        mut f32 acc ← 0.0 ∷ f32
+
+        for exclusive 8 let j ↦ i32 {
+            let i32 idx ← base + j * 16
+            let u32 ju ← j ↦ u32 ⊥ 0 ∷ u32
+            acc ← acc + had_sign(ku ∧ ju, tmp[[idx]])
+        }
+
+        out[[i]] ← acc * INV_SQRT_128
+    }
+}
+
+@ public
+kernel fwht128_pass2_post<size N>(tensor<f32, [N]> tmp, tensor<f32, [N]> svh, mut tensor<f32, [N]> out) unsafe → void {
+    assert N ≽ 128 and N % 128 ≡ 0 panic "fwht128_pass2_post: N must be a positive multiple of 128"
+
+    for from out at [i] thread lane {
+        let i32 ii ← i ↦ i32
+        let i32 blk ← ii ⇒ 7
+        let i32 rem ← ii ∧ 127
+        let i32 k ← rem ⇒ 4
+        let u32 ku ← k ↦ u32 ⊥ 0 ∷ u32
+        let i32 lane16 ← rem ∧ 15
+        let i32 base ← blk * 128 + lane16
+        mut f32 acc ← 0.0 ∷ f32
+
+        for exclusive 8 let j ↦ i32 {
+            let i32 idx ← base + j * 16
+            let u32 ju ← j ↦ u32 ⊥ 0 ∷ u32
+            acc ← acc + had_sign(ku ∧ ju, tmp[[idx]])
+        }
+
+        out[[i]] ← acc * INV_SQRT_128 * svh[[i]]
+    }
+}
+
+# -------------------------------------------------------------------------
+# 4. Fused EXL3 K=4 MUL1 Split-K GEMV Kernels
+# -------------------------------------------------------------------------
+
+# Specialized 4096x4096 K=4 MUL1 Split-K GEMV (unsafe, coalesced
+# [KParts=16, c_hi=2, tn*8+c_lo=2048] = 65,536 lanes: zero warp divergence,
+# contiguous tile reads, x_had warp broadcast, 5-word sliding-window loads).
+@ public
+kernel k4_mul1_fast_4096_part(tensor<u32, [256, 256, 32]> trellis, tensor<f32, [4096]> x_had, mut tensor<f32, [16, 2, 2048]> partials) unsafe → void {
+    for from partials at [kp, chi, tc] thread lane {
+        let i32 kk_part ← kp ↦ i32
+        let i32 c_hi ← chi ↦ i32
+        let i32 tci ← tc ↦ i32
+        let i32 tn ← tci ⇒ 3
+        let i32 c_lo ← tci ∧ 7
+        let i32 tk_start ← kk_part * 16
+        let i32 w_lo ← c_lo * 4
+        let i32 w_prev0 ← w_lo + 31 ∧ 31
+        mut f32 acc ← 0.0 ∷ f32
+
+        if c_hi ≡ 0 {
+            for exclusive 16 let dt ↦ i32 {
+                let i32 tk ← tk_start + dt
+                let i32 k_base ← tk * 16
+                mut u32 prev ← trellis[[tk, tn, w_prev0]]
+
+                for exclusive 4 let q ↦ i32 {
+                    let i32 w_cur ← w_lo + q
+                    let u32 cur ← trellis[[tk, tn, w_cur]]
+                    let b32 ab ← prev ↦ b32
+                    let b32 bb ← cur ↦ b32
+                    prev ← cur
+                    let u32 idx3 ← (bb ⇒ 16) ↦ u32
+                    let u32 w12 ← (ab ⇐ 12 ∨ bb ⇒ 20) ↦ u32
+                    let u32 idx2 ← w12 ∧ 65535 ∷ u32
+                    let u32 idx1 ← w12 ⇒ 4 ∷ u32 ∧ 65535 ∷ u32
+                    let u32 idx0 ← w12 ⇒ 8 ∷ u32 ∧ 65535 ∷ u32
+                    let f32 w0 ← decode_mul1_f16(idx0) ↦ f32
+                    let f32 w1 ← decode_mul1_f16(idx1) ↦ f32
+                    let f32 w2 ← decode_mul1_f16(idx2) ↦ f32
+                    let f32 w3 ← decode_mul1_f16(idx3) ↦ f32
+                    let i32 k0 ← k_base + q * 2
+                    let i32 k1 ← k0 + 1
+                    let i32 k2 ← k0 + 8
+                    let i32 k3 ← k0 + 9
+                    acc ← acc + w0 * x_had[[k0]] + w1 * x_had[[k1]] + w2 * x_had[[k2]] + w3 * x_had[[k3]]
+                }
+            }
+        }
+        else {
+            for exclusive 16 let dt ↦ i32 {
+                let i32 tk ← tk_start + dt
+                let i32 k_base ← tk * 16
+
+                for exclusive 4 let q ↦ i32 {
+                    let i32 w_cur ← w_lo + q
+                    let u32 a ← trellis[[tk, tn, w_cur]]
+                    let u32 idx3 ← a ∧ 65535 ∷ u32
+                    let u32 idx2 ← a ⇒ 4 ∷ u32 ∧ 65535 ∷ u32
+                    let u32 idx1 ← a ⇒ 8 ∷ u32 ∧ 65535 ∷ u32
+                    let u32 idx0 ← a ⇒ 12 ∷ u32 ∧ 65535 ∷ u32
+                    let f32 w0 ← decode_mul1_f16(idx0) ↦ f32
+                    let f32 w1 ← decode_mul1_f16(idx1) ↦ f32
+                    let f32 w2 ← decode_mul1_f16(idx2) ↦ f32
+                    let f32 w3 ← decode_mul1_f16(idx3) ↦ f32
+                    let i32 k0 ← k_base + q * 2
+                    let i32 k1 ← k0 + 1
+                    let i32 k2 ← k0 + 8
+                    let i32 k3 ← k0 + 9
+                    acc ← acc + w0 * x_had[[k0]] + w1 * x_had[[k1]] + w2 * x_had[[k2]] + w3 * x_had[[k3]]
+                }
+            }
+        }
+
+        partials[[kp, chi, tc]] ← acc
+    }
+}
+
+@ public
+kernel splitk_combine_fast_4096(tensor<f32, [16, 2, 2048]> partials, mut tensor<f32, [4096]> y) unsafe → void {
+    for from y at [n] thread lane {
+        let i32 nn ← n ↦ i32
+        let i32 tn ← nn ⇒ 4
+        let i32 c ← nn ∧ 15
+        let i32 c_hi ← c ⇒ 3
+        let i32 c_lo ← c ∧ 7
+        let i32 tc ← tn * 8 + c_lo
+        mut f32 sum ← 0.0 ∷ f32
+
+        for exclusive 16 let kp ↦ i32 {
+            sum ← sum + partials[[kp, c_hi, tc]]
+        }
+
+        y[[n]] ← sum
+    }
+}
+
+# Output-tile-sharded 1D [TN * TK * 32] Split-K K=4 MUL1 GEMV (KParts = 16;
+# hoisted i32 tn_base outside inner loops, c_hi outer, kp middle, c_lo inner
+# for zero warp divergence).
+@ public
+kernel k4_mul1_slab_part<size TN, size WFlat, size In>(tensor<u32, [WFlat]> trellis_slab, tensor<f32, [In]> x_had, mut tensor<f32, [TN, 256]> partials_slab) unsafe → void {
+    assert (TN ↦ int) ≽ 1 and (In ↦ int) ≽ 256 and (In ↦ int) % 256 ≡ 0 and (WFlat ↦ int) ≡ (TN ↦ int) * (In ↦ int) * 2 and (WFlat ↦ int) ≼ 2147483647 panic "k4_mul1_slab_part: invalid geometry"
+    let i32 tiles_per_part ← (In ↦ i32) / 256
+    let i32 row_stride ← (In ↦ i32) * 2
+
+    for from partials_slab at [tn, ck] thread lane {
+        let i32 cki ← ck ↦ i32
+        let i32 c_hi ← cki ⇒ 7
+        let i32 rem ← cki ∧ 127
+        let i32 kk_part ← rem ⇒ 3
+        let i32 c_lo ← rem ∧ 7
+        let i32 tk_start ← kk_part * tiles_per_part
+        let i32 tn_base ← (tn ↦ i32) * row_stride
+        let i32 w_lo ← c_lo * 4
+        let i32 w_prev0 ← w_lo + 31 ∧ 31
+        mut f32 acc ← 0.0 ∷ f32
+
+        if c_hi ≡ 0 {
+            for exclusive tiles_per_part let dt ↦ i32 {
+                let i32 tk ← tk_start + dt
+                let i32 k_base ← tk * 16
+                let i32 t_base ← tn_base + tk * 32
+                let i32 wp ← t_base + w_prev0
+                mut u32 prev ← trellis_slab[[wp]]
+
+                for exclusive 4 let q ↦ i32 {
+                    let i32 w_cur ← t_base + w_lo + q
+                    let u32 cur ← trellis_slab[[w_cur]]
+                    let b32 ab ← prev ↦ b32
+                    let b32 bb ← cur ↦ b32
+                    prev ← cur
+                    let u32 idx3 ← (bb ⇒ 16) ↦ u32
+                    let u32 w12 ← (ab ⇐ 12 ∨ bb ⇒ 20) ↦ u32
+                    let u32 idx2 ← w12 ∧ 65535 ∷ u32
+                    let u32 idx1 ← w12 ⇒ 4 ∷ u32 ∧ 65535 ∷ u32
+                    let u32 idx0 ← w12 ⇒ 8 ∷ u32 ∧ 65535 ∷ u32
+                    let f32 w0 ← decode_mul1_f16(idx0) ↦ f32
+                    let f32 w1 ← decode_mul1_f16(idx1) ↦ f32
+                    let f32 w2 ← decode_mul1_f16(idx2) ↦ f32
+                    let f32 w3 ← decode_mul1_f16(idx3) ↦ f32
+                    let i32 k0 ← k_base + q * 2
+                    let i32 k1 ← k0 + 1
+                    let i32 k2 ← k0 + 8
+                    let i32 k3 ← k0 + 9
+                    acc ← acc + w0 * x_had[[k0]] + w1 * x_had[[k1]] + w2 * x_had[[k2]] + w3 * x_had[[k3]]
+                }
+            }
+        }
+        else {
+            for exclusive tiles_per_part let dt ↦ i32 {
+                let i32 tk ← tk_start + dt
+                let i32 k_base ← tk * 16
+                let i32 t_base ← tn_base + tk * 32
+
+                for exclusive 4 let q ↦ i32 {
+                    let i32 w_cur ← t_base + w_lo + q
+                    let u32 a ← trellis_slab[[w_cur]]
+                    let u32 idx3 ← a ∧ 65535 ∷ u32
+                    let u32 idx2 ← a ⇒ 4 ∷ u32 ∧ 65535 ∷ u32
+                    let u32 idx1 ← a ⇒ 8 ∷ u32 ∧ 65535 ∷ u32
+                    let u32 idx0 ← a ⇒ 12 ∷ u32 ∧ 65535 ∷ u32
+                    let f32 w0 ← decode_mul1_f16(idx0) ↦ f32
+                    let f32 w1 ← decode_mul1_f16(idx1) ↦ f32
+                    let f32 w2 ← decode_mul1_f16(idx2) ↦ f32
+                    let f32 w3 ← decode_mul1_f16(idx3) ↦ f32
+                    let i32 k0 ← k_base + q * 2
+                    let i32 k1 ← k0 + 1
+                    let i32 k2 ← k0 + 8
+                    let i32 k3 ← k0 + 9
+                    acc ← acc + w0 * x_had[[k0]] + w1 * x_had[[k1]] + w2 * x_had[[k2]] + w3 * x_had[[k3]]
+                }
+            }
+        }
+
+        partials_slab[[tn, ck]] ← acc
+    }
+}
+
+@ public
+kernel splitk_slab_combine<size TN>(tensor<f32, [TN, 256]> partials_slab, mut tensor<f32, [TN, 16]> y_slab) unsafe → void {
+    for from y_slab at [tn, c] thread lane {
+        let i32 ci ← c ↦ i32
+        let i32 c_hi ← ci ⇒ 3
+        let i32 c_lo ← ci ∧ 7
+        let i32 base ← c_hi * 128 + c_lo
+        mut f32 sum ← 0.0 ∷ f32
+
+        for exclusive 16 let kp ↦ i32 {
+            let i32 idx ← base + kp * 8
+            sum ← sum + partials_slab[[tn, idx]]
+        }
+
+        y_slab[[tn, c]] ← sum
+    }
+}
+
+# Generic runtime-K checked Split-K MUL1 GEMV (supports K in 2..4 bits).
+@ public
+kernel gemv_mul1_generic_part<size In, size Out, size TK, size TN, size W, size KParts>(tensor<u32, [TK, TN, W]> trellis, tensor<f32, [In]> x_had, mut tensor<f32, [Out, KParts]> partials, i32 bits, i32 tiles_per_part) → void {
+    assert In ∈ 16 … 65536 and Out ∈ 16 … 65536 and TK ∈ 1 … 4096 and TN ∈ 1 … 4096 and KParts ∈ 1 … 64 and bits ∈ 2 … 4 and tiles_per_part ∈ 1 … 4096 and (KParts ↦ int) * (tiles_per_part ↦ int) * 16 ≡ (In ↦ int) and (KParts ↦ int) * (tiles_per_part ↦ int) ≼ (TK ↦ int) and (TN ↦ int) * 16 ≽ (Out ↦ int) and (W ↦ int) ≽ (bits ↦ int) * 8 panic "gemv_mul1_generic_part: invalid geometry"
+    let i32 nwords ← bits * 8
+
+    for from partials at [n, kp] thread lane {
+        let i32 nn ← n ↦ i32
+        let i32 kk_part ← kp ↦ i32
+        let i32 tn ← nn / 16
+        let i32 c ← nn % 16
+        let i32 c_lo ← c % 8
+        let i32 c_hi ← c / 8
+        let i32 tk_start ← kk_part * tiles_per_part
+        mut f32 acc ← 0.0 ∷ f32
+
+        for exclusive tiles_per_part let dt ↦ i32 {
+            let i32 tk ← tk_start + dt
+            let i32 k_base ← tk * 16
+
+            for exclusive 4 let q ↦ i32 {
+                let i32 t_off ← (c_lo * 4 + q) * 8 + c_hi * 4
+                let i32 b0 ← (t_off + 257) * bits - 16
+                let i32 b2 ← b0 + 3 * bits + 16
+                let i32 i0 ← b0 / 32
+                let i32 i2 ← (b2 - 1) / 32
+                let i32 s2 ← (i2 + 1) * 32 - b2
+                let i32 wi0 ← i0 % nwords
+                let i32 wi2 ← i2 % nwords
+                let u32 a ← trellis[[tk, tn, wi0]]
+                let u32 b ← trellis[[tk, tn, wi2]]
+                let u32 idx3 ← fshift16(a, b, s2)
+                let u32 idx2 ← fshift16(a, b, s2 + bits)
+                let u32 idx1 ← fshift16(a, b, s2 + bits * 2)
+                let u32 idx0 ← fshift16(a, b, s2 + bits * 3)
+                let f32 w0 ← decode_mul1_f16(idx0) ↦ f32
+                let f32 w1 ← decode_mul1_f16(idx1) ↦ f32
+                let f32 w2 ← decode_mul1_f16(idx2) ↦ f32
+                let f32 w3 ← decode_mul1_f16(idx3) ↦ f32
+                let i32 k0 ← k_base + q * 2
+                let i32 k1 ← k0 + 1
+                let i32 k2 ← k0 + 8
+                let i32 k3 ← k0 + 9
+                acc ← acc + w0 * x_had[[k0]] + w1 * x_had[[k1]] + w2 * x_had[[k2]] + w3 * x_had[[k3]]
+            }
+        }
+
+        partials[[n, kp]] ← acc
+    }
+}
+
+@ public
+kernel splitk_combine<size Out, size KParts>(tensor<f32, [Out, KParts]> partials, mut tensor<f32, [Out]> y) unsafe → void {
+    let i32 kp_n ← KParts ↦ i32
+
+    for from y at [n] thread lane {
+        mut f32 sum ← 0.0 ∷ f32
+
+        for exclusive kp_n let kp ↦ i32 {
+            sum ← sum + partials[[n, kp]]
+        }
+
+        y[[n]] ← sum
+    }
+}
+
+# -------------------------------------------------------------------------
+# 5. Owned-Slab EXL3 K=4 MUL1 16384-Wide Split-K GEMV (Warp-Coalesced)
+# -------------------------------------------------------------------------
+#
+# K = 16,384, KParts = 16, 32-row super-tiles (1 warp = 32 lanes):
+#   - Lane `b = tile * 512 + kp * 32 + lid` (`tile = row / 32`, `lid = row & 31`,
+#     `warp = b / 32 = tile * 16 + kp`, `kp = warp & 15`).
+#   - All 32 lanes in a warp share the exact same `kp`, giving a 1x uniform L1
+#     broadcast on `x_had[k_base + blk * 16 + i]`.
+#   - Each warp owns 4,096 contiguous u32 words (64 blocks x 2 words x 32 lanes)
+#     at `w_slab[warp * 4096 + blk * 64 + lid]` and `+ 32`, so every warp load
+#     reads 32 consecutive u32s (one 128-byte cache line, 100% coalesced).
+#   - Both `w_slab` (`(b / 32) * 4096 + bounded`) and `partials`
+#     (`(n / 32) * 512 + bounded`) are zero-halo warp-tiled owned-slab windows
+#     with `align_rows = 32`.
+
+@ public
+kernel owned_slab_k16384_part<size B, size WFlat>(tensor<u32, [WFlat]> w_slab, tensor<f32, [16384]> x_had, mut tensor<f32, [B]> partials) unsafe → void {
+    assert (B ↦ int) ≽ 512 and (B ↦ int) % 512 ≡ 0 and (WFlat ↦ int) ≡ ((B ↦ int) / 32) * 4096 and (WFlat ↦ int) ≼ 2147483647 panic "owned_slab_k16384_part: invalid slab geometry"
+
+    for from partials at [b] thread lane {
+        let i32 bi ← b ↦ i32
+        let i32 warp ← bi / 32
+        let i32 lid ← bi ∧ 31
+        let i32 kp ← warp ∧ 15
+        let i32 k_base ← kp * 1024
+        let i32 w_base ← warp * 4096
+        mut f32 acc ← 0.0 ∷ f32
+
+        for exclusive 64 let blk ↦ i32 {
+            let i32 j0 ← w_base + blk * 64 + lid
+            let i32 j1 ← j0 + 32
+            let u32 a ← w_slab[[j0]]
+            let u32 c ← w_slab[[j1]]
+            let b32 ab ← a ↦ b32
+            let b32 cb ← c ↦ b32
+            let u32 m01 ← (cb ⇐ 12 ∨ ab ⇒ 20) ↦ u32
+            let u32 m10 ← (ab ⇐ 12 ∨ cb ⇒ 20) ↦ u32
+            let i32 kb ← k_base + blk * 16
+            let i32 k1 ← kb + 1
+            let i32 k2 ← kb + 2
+            let i32 k3 ← kb + 3
+            let i32 k4 ← kb + 4
+            let i32 k5 ← kb + 5
+            let i32 k6 ← kb + 6
+            let i32 k7 ← kb + 7
+            let i32 k8 ← kb + 8
+            let i32 k9 ← kb + 9
+            let i32 k10 ← kb + 10
+            let i32 k11 ← kb + 11
+            let i32 k12 ← kb + 12
+            let i32 k13 ← kb + 13
+            let i32 k14 ← kb + 14
+            let i32 k15 ← kb + 15
+            acc ← acc + (decode_mul1_f16(a ∧ 65535 ∷ u32) ↦ f32) * x_had[[kb]]
+            acc ← acc + (decode_mul1_f16(a ⇒ 4 ∷ u32 ∧ 65535 ∷ u32) ↦ f32) * x_had[[k1]]
+            acc ← acc + (decode_mul1_f16(a ⇒ 8 ∷ u32 ∧ 65535 ∷ u32) ↦ f32) * x_had[[k2]]
+            acc ← acc + (decode_mul1_f16(a ⇒ 12 ∷ u32 ∧ 65535 ∷ u32) ↦ f32) * x_had[[k3]]
+            acc ← acc + (decode_mul1_f16(a ⇒ 16 ∷ u32) ↦ f32) * x_had[[k4]]
+            acc ← acc + (decode_mul1_f16(m01 ∧ 65535 ∷ u32) ↦ f32) * x_had[[k5]]
+            acc ← acc + (decode_mul1_f16(m01 ⇒ 4 ∷ u32 ∧ 65535 ∷ u32) ↦ f32) * x_had[[k6]]
+            acc ← acc + (decode_mul1_f16(m01 ⇒ 8 ∷ u32 ∧ 65535 ∷ u32) ↦ f32) * x_had[[k7]]
+            acc ← acc + (decode_mul1_f16(c ∧ 65535 ∷ u32) ↦ f32) * x_had[[k8]]
+            acc ← acc + (decode_mul1_f16(c ⇒ 4 ∷ u32 ∧ 65535 ∷ u32) ↦ f32) * x_had[[k9]]
+            acc ← acc + (decode_mul1_f16(c ⇒ 8 ∷ u32 ∧ 65535 ∷ u32) ↦ f32) * x_had[[k10]]
+            acc ← acc + (decode_mul1_f16(c ⇒ 12 ∷ u32 ∧ 65535 ∷ u32) ↦ f32) * x_had[[k11]]
+            acc ← acc + (decode_mul1_f16(c ⇒ 16 ∷ u32) ↦ f32) * x_had[[k12]]
+            acc ← acc + (decode_mul1_f16(m10 ∧ 65535 ∷ u32) ↦ f32) * x_had[[k13]]
+            acc ← acc + (decode_mul1_f16(m10 ⇒ 4 ∷ u32 ∧ 65535 ∷ u32) ↦ f32) * x_had[[k14]]
+            acc ← acc + (decode_mul1_f16(m10 ⇒ 8 ∷ u32 ∧ 65535 ∷ u32) ↦ f32) * x_had[[k15]]
+        }
+
+        partials[[b]] ← acc
+    }
+}
+
+@ public
+kernel owned_slab_combine<size Out, size B>(tensor<f32, [B]> partials, mut tensor<f32, [Out]> y) unsafe → void {
+    assert (Out ↦ int) ≽ 1 and (B ↦ int) ≽ (((Out ↦ int) + 31) / 32) * 512 and (B ↦ int) % 512 ≡ 0 and (B ↦ int) ≼ 2147483647 panic "owned_slab_combine: invalid slab geometry"
+
+    for from y at [n] thread lane {
+        let i32 ni ← n ↦ i32
+        let i32 tile ← ni / 32
+        let i32 r ← ni ∧ 31
+        let i32 base ← tile * 512 + r
+        mut f32 sum ← 0.0 ∷ f32
+
+        for exclusive 16 let kp ↦ i32 {
+            let i32 idx ← base + kp * 32
+            sum ← sum + partials[[idx]]
+        }
+
+        y[[n]] ← sum
+    }
+}
+
++++ faber test
+import from "gradus:quant/exl3" let exl3
+
+fn fnv1a_u16_1d<size N>(tensor<u16, [N]> xs) → u64 {
+    mut wrapping<u64> h ← 14695981039346656037
+
+    for exclusive N let i {
+        let u64 v ← xs[[i]] ↦ u64
+        h ← (h ↦ u64 ⊻ v) ↦ wrapping<u64>
+        h ← h * 1099511628211
+    }
+
+    return h ↦ u64
+}
+
+fn ref_fwht_128_block(list<f64> block) → list<f64> {
+    mut list<f64> seg ← copy block
+    mut int step ← 1
+
+    for exclusive 7 {
+        mut int i ← 0
+
+        for exclusive 128 {
+            if i ≺ 128 {
+                for exclusive step let j {
+                    let f64 u ← seg[i + j]
+                    let f64 v ← seg[i + j + step]
+                    seg[i + j] ← u + v
+                    seg[i + j + step] ← u - v
+                }
+
+                i ← i + step * 2
+            }
+        }
+
+        step ← step * 2
+    }
+
+    let f64 inv_s ← 1.0 ÷ √ 128.0
+
+    for exclusive 128 let i {
+        seg[i] ← seg[i] * inv_s
+    }
+
+    return seg
+}
+
+fn synth_word(u32 k, u32 n, u32 j, u32 s) → u32 {
+    let wrapping<u32> x0 ← (k ↦ wrapping<u32>) * 2654435761 + (n ↦ wrapping<u32>) * 2246822519 + (j ↦ wrapping<u32>) * 3266489917 + (s ↦ wrapping<u32>) * 668265263
+    let wrapping<u32> x1 ← x0 * 73244475 + 295559667
+    return x1 ↦ u32
+}
+
+test "probe_codebooks matches exhaustive 65536-state IEEE-754 f16 digests and host decoders" {
+    let tensor<u32, [65536]> dom ← tu32[65536] {}
+    mut tensor<u16, [65536]> out_3inst ← tu16[65536] {}
+    mut tensor<u16, [65536]> out_mcg ← tu16[65536] {}
+    mut tensor<u16, [65536]> out_mul1 ← tu16[65536] {}
+    exl3.probe_codebooks(dom, mut out_3inst, mut out_mcg, mut out_mul1)
+    let u64 exp_3inst ← 8751423431010010378
+    let u64 exp_mcg ← 13720621451915391540
+    let u64 exp_mul1 ← 7288102870390399389
+    assert fnv1a_u16_1d(out_3inst) ≡ exp_3inst
+    assert fnv1a_u16_1d(out_mcg) ≡ exp_mcg
+    assert fnv1a_u16_1d(out_mul1) ≡ exp_mul1
+
+    for exclusive 64 let step {
+        let int idx ← step * 1021
+        let u32 iu ← idx ↦ u32 ⊥ 0 ∷ u32
+        assert ((exl3.decode_3inst_host(iu) ↦ b16) ↦ u16) ≡ out_3inst[[idx]]
+        assert ((exl3.decode_mcg_host(iu) ↦ b16) ↦ u16) ≡ out_mcg[[idx]]
+        assert ((exl3.decode_mul1_host(iu) ↦ b16) ↦ u16) ≡ out_mul1[[idx]]
+    }
+}
+
+test "block-128 Kronecker FWHT matches independent f64 butterfly oracle" {
+    mut tensor<f32, [256]> x ← tf32[256] {}
+    mut tensor<f32, [256]> suh ← tf32[256] {}
+    mut tensor<f32, [256]> svh ← tf32[256] {}
+    mut tensor<f32, [256]> tmp ← tf32[256] {}
+    mut tensor<f32, [256]> mid ← tf32[256] {}
+    mut tensor<f32, [256]> out ← tf32[256] {}
+
+    for exclusive 256 let i {
+        let f32 xv ← ((i * 19 + 7) % 101 - 50 ↦ f32) * 0.01 ∷ f32
+        let f32 s0 ← (i % 2 ≡ 0 ✓ 1.0 ∷ f32 ✗ -1.0 ∷ f32) * (0.75 ∷ f32 + (i % 8 ↦ f32) * 0.05 ∷ f32)
+        let f32 s1 ← (i % 3 ≡ 0 ✓ -1.0 ∷ f32 ✗ 1.0 ∷ f32) * (0.6 ∷ f32 + (i % 5 ↦ f32) * 0.07 ∷ f32)
+        x[[i]] ← xv
+        suh[[i]] ← s0
+        svh[[i]] ← s1
+    }
+
+    exl3.fwht128_pass1_pre(x, suh, mut tmp)
+    exl3.fwht128_pass2_norm(tmp, mut mid)
+    exl3.fwht128_pass1_raw(mid, mut tmp)
+    exl3.fwht128_pass2_post(tmp, svh, mut out)
+
+    for exclusive 2 let blk {
+        mut list<f64> seg ← empty
+
+        for exclusive 128 let j {
+            let int idx ← blk * 128 + j
+            seg.append((x[[idx]] ↦ f64) * (suh[[idx]] ↦ f64))
+        }
+
+        let list<f64> want_mid ← ref_fwht_128_block(seg)
+        let list<f64> want_rt ← ref_fwht_128_block(want_mid)
+
+        for exclusive 128 let j {
+            let int idx ← blk * 128 + j
+            assert ((mid[[idx]] ↦ f64) - want_mid[j]).abs() ≼ 0.0001
+            let f64 want_post ← want_rt[j] * (svh[[idx]] ↦ f64)
+            assert ((out[[idx]] ↦ f64) - want_post).abs() ≼ 0.0001
+        }
+    }
+}
+
+test "K=4 MUL1 slab and generic Split-K kernels agree with reconstruct_bits reference" {
+    mut tensor<u32, [16, 2, 32]> trellis ← tu32[16, 2, 32] {}
+    mut tensor<u32, [1024]> trellis_slab ← tu32[1024] {}
+    mut tensor<u16, [256, 32]> rec_bits ← tu16[256, 32] {}
+    mut tensor<f32, [256]> x_had ← tf32[256] {}
+
+    for exclusive 16 let tk {
+        for exclusive 2 let tn {
+            for exclusive 32 let w {
+                let u32 v ← synth_word(tk ↦ u32 ⊥ 0 ∷ u32, tn ↦ u32 ⊥ 0 ∷ u32, w ↦ u32 ⊥ 0 ∷ u32, 107 ∷ u32)
+                trellis[[tk, tn, w]] ← v
+                trellis_slab[[tn * 512 + tk * 32 + w]] ← v
+            }
+        }
+    }
+
+    for exclusive 256 let i {
+        x_had[[i]] ← ((i * 29 + 11) % 97 - 48 ↦ f32) * 0.02 ∷ f32
+    }
+
+    exl3.reconstruct_bits(trellis, mut rec_bits, 4 ∷ i32, exl3.CODEBOOK_MUL1)
+    mut tensor<f32, [2, 256]> part_slab ← tf32[2, 256] {}
+    mut tensor<f32, [2, 16]> y_slab ← tf32[2, 16] {}
+    exl3.k4_mul1_slab_part(trellis_slab, x_had, mut part_slab)
+    exl3.splitk_slab_combine(part_slab, mut y_slab)
+
+    mut tensor<f32, [32, 4]> part_gen ← tf32[32, 4] {}
+    mut tensor<f32, [32]> y_gen ← tf32[32] {}
+    exl3.gemv_mul1_generic_part(trellis, x_had, mut part_gen, 4 ∷ i32, 4 ∷ i32)
+    exl3.splitk_combine(part_gen, mut y_gen)
+
+    for exclusive 32 let n {
+        mut f64 want ← 0.0
+
+        for exclusive 256 let k {
+            let f16 w16 ← (rec_bits[[k, n]] ↦ b16) ↦ f16
+            want ← want + (w16 ↦ f64) * (x_had[[k]] ↦ f64)
+        }
+
+        let f64 tol ← 0.001 + 0.0005 * want.abs()
+        assert ((y_slab[[n / 16, n % 16]] ↦ f64) - want).abs() ≼ tol
+        assert ((y_gen[[n]] ↦ f64) - want).abs() ≼ tol
+    }
+}
+
+test "owned_slab_k16384_part and owned_slab_combine match host f64 oracle" {
+    mut tensor<u32, [65536]> w_slab ← tu32[65536] {}
+    mut tensor<f32, [16384]> x_had ← tf32[16384] {}
+    mut tensor<f32, [512]> partials ← tf32[512] {}
+    mut tensor<f32, [32]> y ← tf32[32] {}
+
+    for exclusive 65536 let i {
+        w_slab[[i]] ← synth_word(i ↦ u32 ⊥ 0 ∷ u32, 3 ∷ u32, 7 ∷ u32, 107 ∷ u32)
+    }
+
+    for exclusive 16384 let i {
+        x_had[[i]] ← ((i * 17 + 5) % 127 - 63 ↦ f32) * 0.005 ∷ f32
+    }
+
+    exl3.owned_slab_k16384_part(w_slab, x_had, mut partials)
+    exl3.owned_slab_combine(partials, mut y)
+
+    for exclusive 4 let sample {
+        let int row ← sample * 9
+        mut f64 want ← 0.0
+
+        for exclusive 16 let kp {
+            let int warp_base ← kp * 4096
+            let int k_base ← kp * 1024
+
+            for exclusive 64 let blk {
+                let int j0 ← warp_base + blk * 64 + row
+                let u32 a ← w_slab[[j0]]
+                let u32 c ← w_slab[[j0 + 32]]
+                let b32 ab ← a ↦ b32
+                let b32 cb ← c ↦ b32
+                let u32 m01 ← (cb ⇐ 12 ∨ ab ⇒ 20) ↦ u32
+                let u32 m10 ← (ab ⇐ 12 ∨ cb ⇒ 20) ↦ u32
+                let int kb ← k_base + blk * 16
+                want ← want + (exl3.decode_mul1_host(a ∧ 65535 ∷ u32) ↦ f64) * (x_had[[kb]] ↦ f64)
+                want ← want + (exl3.decode_mul1_host(a ⇒ 4 ∷ u32 ∧ 65535 ∷ u32) ↦ f64) * (x_had[[kb + 1]] ↦ f64)
+                want ← want + (exl3.decode_mul1_host(a ⇒ 8 ∷ u32 ∧ 65535 ∷ u32) ↦ f64) * (x_had[[kb + 2]] ↦ f64)
+                want ← want + (exl3.decode_mul1_host(a ⇒ 12 ∷ u32 ∧ 65535 ∷ u32) ↦ f64) * (x_had[[kb + 3]] ↦ f64)
+                want ← want + (exl3.decode_mul1_host(a ⇒ 16 ∷ u32) ↦ f64) * (x_had[[kb + 4]] ↦ f64)
+                want ← want + (exl3.decode_mul1_host(m01 ∧ 65535 ∷ u32) ↦ f64) * (x_had[[kb + 5]] ↦ f64)
+                want ← want + (exl3.decode_mul1_host(m01 ⇒ 4 ∷ u32 ∧ 65535 ∷ u32) ↦ f64) * (x_had[[kb + 6]] ↦ f64)
+                want ← want + (exl3.decode_mul1_host(m01 ⇒ 8 ∷ u32 ∧ 65535 ∷ u32) ↦ f64) * (x_had[[kb + 7]] ↦ f64)
+                want ← want + (exl3.decode_mul1_host(c ∧ 65535 ∷ u32) ↦ f64) * (x_had[[kb + 8]] ↦ f64)
+                want ← want + (exl3.decode_mul1_host(c ⇒ 4 ∷ u32 ∧ 65535 ∷ u32) ↦ f64) * (x_had[[kb + 9]] ↦ f64)
+                want ← want + (exl3.decode_mul1_host(c ⇒ 8 ∷ u32 ∧ 65535 ∷ u32) ↦ f64) * (x_had[[kb + 10]] ↦ f64)
+                want ← want + (exl3.decode_mul1_host(c ⇒ 12 ∷ u32 ∧ 65535 ∷ u32) ↦ f64) * (x_had[[kb + 11]] ↦ f64)
+                want ← want + (exl3.decode_mul1_host(c ⇒ 16 ∷ u32) ↦ f64) * (x_had[[kb + 12]] ↦ f64)
+                want ← want + (exl3.decode_mul1_host(m10 ∧ 65535 ∷ u32) ↦ f64) * (x_had[[kb + 13]] ↦ f64)
+                want ← want + (exl3.decode_mul1_host(m10 ⇒ 4 ∷ u32 ∧ 65535 ∷ u32) ↦ f64) * (x_had[[kb + 14]] ↦ f64)
+                want ← want + (exl3.decode_mul1_host(m10 ⇒ 8 ∷ u32 ∧ 65535 ∷ u32) ↦ f64) * (x_had[[kb + 15]] ↦ f64)
+            }
+        }
+
+        let f64 tol ← 0.002 + 0.0005 * want.abs()
+        assert ((y[[row]] ↦ f64) - want).abs() ≼ tol
+    }
+}

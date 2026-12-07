@@ -1,0 +1,26 @@
+[package]
+name = "gradus"
+version = "0.1.0"
+edition = "balbus"
+
+[library]
+provider = "gradus"
+
+[paths]
+source = "src"
+library_home = ".."
+
+[build]
+kind = "lib"
+target = "clif"
+targets = ["clif"]
+
+[locale]
+locale = "en"
+
+# `faber test` under the default `auto` device refuses every @ kernel call.
+# The package's proba cases call kernels (math.add, the decode_step and
+# kernel rows) and pin their values against the host-form oracle, so the
+# package selects the CPU device route; `--device` still overrides it.
+[device]
+device = "cpu"
