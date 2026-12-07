@@ -82,10 +82,12 @@ Every published number is backed by committed `faber --stats-file` JSON receipts
   <img alt="Measured FP64 VRAM scaling of global-flood from 0.84 GB to 211.20 GB on a single NVIDIA B300" src="2026/12/b300-global-flood/assets/vram-scaling-light.svg" width="100%" />
 </picture>
 
-| Demo | Target Hardware | Headline Measured Result | Brief &amp; Cost (`$9.29` / `$74.32` per hr) |
+| Demo | Target Hardware | Headline Measured Result | Receipts &amp; Highlights |
 | --- | --- | --- | --- |
-| [**2026/12/b300-global-flood**](2026/12/b300-global-flood/) | `1× NVIDIA B300 SXM6` (`288 GB`) | **211.20 GB** native FP64 whole-Earth (~1.13 km, 403M cells), **173.3M cells/s**, `448 B` H2D, `0 ppb` mass error | [**4-Page Brief (PDF)**](2026/12/b300-global-flood/b300-global-flood-deck.pdf) · **23.3¢** per `C8192` run (**$1.09** sweep) |
-| [**2026/12/b300-8x-nvlink-stencil**](2026/12/b300-8x-nvlink-stencil/) | `8× NVIDIA B300 SXM6` (`2.31 TB`, `NV18`) | **100.2 Gcells/s (1.60 TB/s)** on 1×; **14.55 TB** direct NVLink peer copies across 56 links (`13.6 KB` host-staged, `0.0` seam error) on 8× | [**4-Page Brief (PDF)**](2026/12/b300-8x-nvlink-stencil/b300-8x-nvlink-stencil-deck.pdf) · **17.4¢–63.6¢** / run (**$2.55** sweep) |
+| [**2026/12/b300-8x-nvlink-stencil-v2**](2026/12/b300-8x-nvlink-stencil-v2/) | `8× NVIDIA B300 SXM6` (`NV18`) | **2.69 ms/step** (**797.9 Gcells/s · 12.77 TB/s**), **7.97×** (`99.6%`) scaling, **48.8× faster than V1**, **101.15% of `nvcc -O3`**, `7.34 MB/step` peer halo, `0.0` seam error | [`receipts/`](2026/12/b300-8x-nvlink-stencil-v2/receipts/) · M5 → RTX 5070 → 2× A100 → 8× B300 |
+| [**2026/12/b300-global-flood-v2**](2026/12/b300-global-flood-v2/) | `1× NVIDIA B300 SXM6` (`288 GB`) | **204.75 GB** native FP64 whole-Earth (`C8192`, ~1.13 km, 403M cells), **223.6M cells/s** (**+29% vs V1**, `-6.45 GB` VRAM), `0 ppb` mass error; **1.52×** faster than `torch.compile` on RTX 5070 | [`receipts/`](2026/12/b300-global-flood-v2/receipts/) · M5 → RTX 5070 → A100 (`775M/s`) → B300 |
+| [**2026/12/b300-8x-exl3-quantization**](2026/12/b300-8x-exl3-quantization/) | `8× NVIDIA B300 SXM6` (`2.3 TB`) | **15.11 TB/s** real / **60.43 TB/s** FP16-eq, **3.85T live params** (`1.926 TB` 4-bit weights), **101.4% of 8-wide `nvcc -O3`**, **420×** over M1 Mac Mini, `0` mismatches | [`receipts/`](2026/12/b300-8x-exl3-quantization/receipts/) · M1 → M5 (`98.8%`) → RTX 5070 → 8× B300 |
+| [**2026/12/b300-8x-fusion-containment**](2026/12/b300-8x-fusion-containment/) | `8× NVIDIA B300 SXM6` (`2.3 TB`) | **1.70 TB** (`52.43B` particles `f32`, **348.7×** over M1) &amp; **1.12 TB** (`16.78B` `f64`), **91.8%–100.2% of `nvcc -O3`**, `0` mismatches | [`receipts/`](2026/12/b300-8x-fusion-containment/receipts/) · M1 → M5 → RTX 5070 → 8× B300 |
 
 ## 30-Second Repro
 
@@ -148,8 +150,12 @@ flowchart LR
 
 | Date | Demo | Hardware / Backend | Summary |
 | --- | --- | --- | --- |
-| `2026-12` | [`2026/12/b300-global-flood`](2026/12/b300-global-flood/) | `1× NVIDIA B300 SXM6` (`--device cuda`) | Planetary-scale native-FP64 cubed-sphere flood solver scaling `0.84 GB` (`C512`) → **`211.20 GB`** (`C8192`, ~1.13 km, **173.3M cells/s**, `0 ppb` mass error, **23.3¢/run**) · [Technical Brief (PDF)](2026/12/b300-global-flood/b300-global-flood-deck.pdf) |
-| `2026-12` | [`2026/12/b300-8x-nvlink-stencil`](2026/12/b300-8x-nvlink-stencil/) | `1×–8× NVIDIA B300 SXM6` (`--partitions N`) | 2.15B-cell FP64 2D diffusion PDE across 1, 2, 4, and 8 B300 GPUs (`NV18`) with one flag, **100.2 Gcells/s** on 1×, **14.55 TB** direct NVLink peer transfers across 56 links on 8× (`0.0` seam error) · [Technical Brief (PDF)](2026/12/b300-8x-nvlink-stencil/b300-8x-nvlink-stencil-deck.pdf) |
+| `2026-12-07` | [`2026/12/b300-8x-nvlink-stencil-v2`](2026/12/b300-8x-nvlink-stencil-v2/) | `M5` → `RTX 5070` → `2× A100` → `8× B300` | **V2 (`faber 1.32.0`):** Identical 119-line `.fab` promoted to owned-slab halo exchange — **48.8× faster** at `P=8` (**2.69 ms**, **7.97×** scaling, **12.77 TB/s**, **101.15% of `nvcc -O3`**, `7.34 MB/step` peer halo vs `14.55 TB`, `0.0` seam error) |
+| `2026-12-07` | [`2026/12/b300-global-flood-v2`](2026/12/b300-global-flood-v2/) | `M5` → `RTX 5070` → `1× A100` → `1× B300` | **V2 (`faber 1.32.0`):** Updated cubed-sphere FP64 flood solver — **1.29×–1.30× faster** and `-6.45 GB` VRAM (**204.75 GB** at `C8192`, **223.6M cells/s** on B300, **774.6M cells/s** on A100, `0 ppb` mass error, **1.52×** over `torch.compile` on RTX 5070) |
+| `2026-12-07` | [`2026/12/b300-8x-exl3-quantization`](2026/12/b300-8x-exl3-quantization/) | `M1` → `M5` → `RTX 5070` → `8× B300` | Single-source EXL3 4.000 bpw trellis quantization (`K=16,384`) scaling **420×** from M1 (`36.0 GB/s`) to `8× B300` (**15.11 TB/s** real / **60.43 TB/s** FP16-eq, **3.85T** live params / `1.926 TB` weights, **101.4% of `nvcc -O3`**, `85.6%–93.0%` of ExLlamaV3 v1.7.0) |
+| `2026-12-07` | [`2026/12/b300-8x-fusion-containment`](2026/12/b300-8x-fusion-containment/) | `M1` → `M5` → `RTX 5070` → `8× B300` | Single-source 3D tokamak alpha-particle containment scaling **348.7×** from M1 (`8 GB` Metal) to `8× B300` (**1.70 TB** `f32` / `52.43B` particles, **1.12 TB** `f64` / `16.78B` particles, **91.8%–100.2% of `nvcc -O3`**, `0` mismatches) |
+| `2026-12-06` | [`2026/12/b300-global-flood`](2026/12/b300-global-flood/) | `1× NVIDIA B300 SXM6` (`--device cuda`) | **V1 (`faber 1.31.0`, preserved):** Planetary-scale native-FP64 cubed-sphere flood solver scaling `0.84 GB` (`C512`) → **`211.20 GB`** (`C8192`, ~1.13 km, **173.3M cells/s**, `0 ppb` mass error, **23.3¢/run**) · [Technical Brief (PDF)](2026/12/b300-global-flood/b300-global-flood-deck.pdf) |
+| `2026-12-06` | [`2026/12/b300-8x-nvlink-stencil`](2026/12/b300-8x-nvlink-stencil/) | `1×–8× NVIDIA B300 SXM6` (`--partitions N`) | **V1 (`faber 1.31.0`, preserved):** 2.15B-cell FP64 2D diffusion PDE across 1, 2, 4, and 8 B300 GPUs (`NV18`) with one flag, **100.2 Gcells/s** on 1×, **14.55 TB** direct NVLink peer transfers across 56 links on 8× (`0.0` seam error) · [Technical Brief (PDF)](2026/12/b300-8x-nvlink-stencil/b300-8x-nvlink-stencil-deck.pdf) |
 
 ## Archive Contract
 

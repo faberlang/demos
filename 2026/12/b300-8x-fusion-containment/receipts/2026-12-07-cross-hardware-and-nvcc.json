@@ -1,0 +1,31 @@
+{
+  "workload": "simulations/fusion-containment",
+  "date": "2026-12-07",
+  "faber_version": "1.32.0",
+  "source": "sim/src/main.fab",
+  "notes": "Verified 2026-12-07 cross-hardware ladder (Apple M1 Metal -> M5 Max Metal -> RTX 5070 CUDA -> 8x NVIDIA B300 SXM6 CUDA) and head-to-head comparison vs hand-written multi-GPU CUDA C++ (reference/fusion_scale.cu). Complete 24-file raw --stats-file JSON archive is preserved in faberlang/proof commit 5991a31.",
+  "cross_hardware_ladder": [
+    { "hardware": "Apple M1 (8-core, 8 GB)", "backend": "metal", "precision": "f32", "partitions": 1, "particles_per_bank": 16777216, "banks": 4, "steps": 256, "total_particles": 67108864, "peak_vram_gb": 3.63, "exec_s": 21.99, "gpu_busy_s": 21.78, "est_gsteps_s_exec": 1.33, "vs_m1": 1.0, "mismatches": 0 },
+    { "hardware": "Apple M5 Max (32-core, 36 GB)", "backend": "metal", "precision": "f32", "partitions": 1, "particles_per_bank": 33554432, "banks": 8, "steps": 256, "total_particles": 268435456, "peak_vram_gb": 11.56, "exec_s": 6.09, "gpu_busy_s": 5.87, "est_gsteps_s_exec": 19.14, "vs_m1": 14.4, "mismatches": 0 },
+    { "hardware": "Apple M5 Max (40-core, 128 GB)", "backend": "metal", "precision": "f32", "partitions": 1, "particles_per_bank": 67108864, "banks": 8, "steps": 256, "total_particles": 536870912, "peak_vram_gb": 23.12, "exec_s": 9.86, "gpu_busy_s": 9.48, "est_gsteps_s_exec": 23.66, "vs_m1": 17.8, "mismatches": 0 },
+    { "hardware": "NVIDIA RTX 5070 (12 GB)", "backend": "cuda", "precision": "f32", "partitions": 1, "particles_per_bank": 33554432, "banks": 6, "steps": 256, "total_particles": 201326592, "peak_vram_gb": 9.42, "exec_s": 3.05, "gpu_busy_s": 2.88, "est_gsteps_s_exec": 28.66, "vs_m1": 21.5, "mismatches": 0 },
+    { "hardware": "NVIDIA RTX 5070 (12 GB)", "backend": "cuda", "precision": "f64", "partitions": 1, "particles_per_bank": 4194304, "banks": 2, "steps": 256, "total_particles": 8388608, "peak_vram_gb": 1.25, "exec_s": 4.59, "gpu_busy_s": 4.56, "est_gsteps_s_exec": 0.79, "mismatches": 0 },
+    { "hardware": "1x NVIDIA B300 SXM6 (275 GiB)", "backend": "cuda", "precision": "f32", "partitions": 1, "particles_per_bank": 134217728, "banks": 16, "steps": 256, "total_particles": 2147483648, "peak_vram_gb": 80.61, "exec_s": 15.27, "gpu_busy_s": 14.21, "est_gsteps_s_exec": 61.10, "vs_m1": 45.9, "mismatches": 0 },
+    { "hardware": "2x NVIDIA B300 SXM6 (550 GiB)", "backend": "cuda", "precision": "f32", "partitions": 2, "particles_per_bank": 262144000, "banks": 40, "steps": 256, "total_particles": 10485760000, "peak_vram_gb": 358.76, "exec_s": 37.58, "gpu_busy_s": 72.46, "saturation_pct": 96.4, "est_gsteps_s_exec": 121.25, "vs_m1": 91.2, "mismatches": 0 },
+    { "hardware": "4x NVIDIA B300 SXM6 (1.10 TiB)", "backend": "cuda", "precision": "f32", "partitions": 4, "particles_per_bank": 262144000, "banks": 40, "steps": 256, "total_particles": 10485760000, "peak_vram_gb": 358.76, "exec_s": 19.53, "gpu_busy_s": 72.49, "saturation_pct": 92.8, "est_gsteps_s_exec": 233.37, "vs_m1": 175.5, "mismatches": 0 },
+    { "hardware": "8x NVIDIA B300 SXM6 (2.20 TiB)", "backend": "cuda", "precision": "f32", "partitions": 8, "particles_per_bank": 262144000, "banks": 40, "steps": 256, "total_particles": 10485760000, "peak_vram_gb": 358.77, "exec_s": 10.86, "gpu_busy_s": 72.52, "saturation_pct": 83.5, "est_gsteps_s_exec": 419.64, "vs_m1": 315.5, "mismatches": 0 },
+    { "hardware": "8x NVIDIA B300 SXM6 (2.20 TiB)", "backend": "cuda", "precision": "f32", "partitions": 8, "particles_per_bank": 262144000, "banks": 200, "steps": 512, "total_particles": 52428800000, "peak_vram_gb": 1700.0, "exec_s": 91.60, "gpu_busy_s": 710.26, "saturation_pct": 96.9, "est_gsteps_s_exec": 463.76, "vs_m1": 348.7, "mismatches": 0 },
+    { "hardware": "8x NVIDIA B300 SXM6 (2.20 TiB)", "backend": "cuda", "precision": "f64", "partitions": 8, "particles_per_bank": 33554432, "banks": 8, "steps": 256, "total_particles": 268435456, "peak_vram_gb": 22.86, "exec_s": 8.74, "gpu_busy_s": 68.17, "saturation_pct": 97.5, "est_gsteps_s_exec": 13.35, "mismatches": 0 },
+    { "hardware": "8x NVIDIA B300 SXM6 (2.20 TiB)", "backend": "cuda", "precision": "f64", "partitions": 8, "particles_per_bank": 262144000, "banks": 64, "steps": 32, "total_particles": 16777216000, "peak_vram_gb": 1120.0, "exec_s": 82.03, "gpu_busy_s": 642.48, "saturation_pct": 97.9, "est_gsteps_s_exec": 12.75, "mismatches": 0 }
+  ],
+  "head_to_head_nvcc_b300_8x": [
+    { "precision": "f32", "partitions": 2, "config": "262.1M x 40, S=256", "peak_hbm_gb": 358.8, "faber_gpu_busy_s": 72.46, "nvcc_gpu_busy_s": 68.94, "faber_vs_nvcc_gpu_pct": 95.1, "faber_exec_s": 37.58, "nvcc_exec_s": 34.53 },
+    { "precision": "f32", "partitions": 4, "config": "262.1M x 40, S=256", "peak_hbm_gb": 358.8, "faber_gpu_busy_s": 72.49, "nvcc_gpu_busy_s": 68.95, "faber_vs_nvcc_gpu_pct": 95.1, "faber_exec_s": 19.53, "nvcc_exec_s": 17.31 },
+    { "precision": "f32", "partitions": 8, "config": "262.1M x 40, S=256", "peak_hbm_gb": 358.8, "faber_gpu_busy_s": 72.52, "nvcc_gpu_busy_s": 68.87, "faber_vs_nvcc_gpu_pct": 95.0, "faber_exec_s": 10.86, "nvcc_exec_s": 8.72 },
+    { "precision": "f32", "partitions": 8, "config": "262.1M x 200, S=512", "peak_hbm_gb": 1700.0, "faber_gpu_busy_s": 710.26, "nvcc_gpu_busy_s": 652.31, "faber_vs_nvcc_gpu_pct": 91.8, "faber_exec_s": 91.60, "nvcc_exec_s": 81.97 },
+    { "precision": "f64", "partitions": 2, "config": "33.6M x 8, S=256", "peak_hbm_gb": 22.86, "faber_gpu_busy_s": 68.02, "nvcc_gpu_busy_s": 64.37, "faber_vs_nvcc_gpu_pct": 94.6, "faber_exec_s": 34.36, "nvcc_exec_s": 32.20 },
+    { "precision": "f64", "partitions": 4, "config": "33.6M x 8, S=256", "peak_hbm_gb": 22.86, "faber_gpu_busy_s": 68.07, "nvcc_gpu_busy_s": 64.46, "faber_vs_nvcc_gpu_pct": 94.7, "faber_exec_s": 17.36, "nvcc_exec_s": 16.14 },
+    { "precision": "f64", "partitions": 8, "config": "33.6M x 8, S=256", "peak_hbm_gb": 22.86, "faber_gpu_busy_s": 68.17, "nvcc_gpu_busy_s": 64.54, "faber_vs_nvcc_gpu_pct": 94.7, "faber_exec_s": 8.74, "nvcc_exec_s": 8.11 },
+    { "precision": "f64", "partitions": 8, "config": "262.1M x 64, S=32", "peak_hbm_gb": 1120.0, "faber_gpu_busy_s": 642.48, "nvcc_gpu_busy_s": 560.31, "faber_vs_nvcc_gpu_pct": 87.2, "faber_vs_nvcc_boris_pct": 95.6, "faber_exec_s": 82.03, "nvcc_exec_s": 70.33 }
+  ]
+}
