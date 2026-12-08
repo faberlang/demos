@@ -2,7 +2,7 @@
 
 Pre-baked slim OCI container (`106.2 MiB` compressed, ~4 s pull on Runpod) wrapping the four frozen `2026/12` Faber `v1.33.0` demos verbatim—built for one-click Runpod deployment, live results inspection on HTTP port `8080`, and automatic pod termination so visitors never leave an expensive GPU pod idling.
 
-- **One-click Runpod deploy (NVIDIA B300):** [Launch Template `3an2r6kj6m` on Runpod](https://console.runpod.io/deploy?gpu=B300&template=3an2r6kj6m&utm_source=ian-zepp&utm_medium=creator&utm_campaign=b300-supply-dec2026&utm_content=faber-demos)
+- **One-click Runpod deploy (NVIDIA B300):** [Launch Template `3an2r6kj6m` on Runpod](https://get.runpod.io/faber-b300)
 - **Runpod Hub template page:** https://console.runpod.io/hub/template/3an2r6kj6m
 - **Public OCI image:** `ghcr.io/faberlang/demos-b300:2026-12-v1.33.0` (`linux/amd64`)
 
