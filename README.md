@@ -16,7 +16,7 @@
 </p>
 
 <p>
-  <a href="#b300-december-2026-evaluations-on-runpod"><strong>B300 Dec 2026 (RunPod)</strong></a> ·
+  <a href="#b300-december-2026-evaluations-on-runpod"><strong>B300 Dec 2026 (Runpod)</strong></a> ·
   <a href="#featured-hardware-runs"><strong>Featured Runs</strong></a> ·
   <a href="#30-second-repro"><strong>30-Second Repro</strong></a> ·
   <a href="#archive-index"><strong>Archive Index</strong></a> ·
@@ -75,17 +75,17 @@ Every published number is backed by committed `faber --stats-file` JSON receipts
 </tr>
 </table>
 
-## B300 December 2026 Evaluations on RunPod
+## B300 December 2026 Evaluations on Runpod
 
-Reproduce the frozen December 2026 `faber-v1.33.0` NVIDIA B300 evaluation suite directly on RunPod with zero manual setup—one slim `106.2 MiB` OCI image (`ghcr.io/faberlang/demos-b300:2026-12-v1.33.0`, ~4 s pull on RunPod, zero CUDA Toolkit / PyTorch), a live results dashboard + `receipt.json` downloads on **Connect → HTTP Service [8080]**, and automatic pod termination 180 seconds after completion.
+Reproduce the frozen December 2026 `faber-v1.33.0` NVIDIA B300 evaluation suite directly on Runpod with zero manual setup—one slim `106.2 MiB` OCI image (`ghcr.io/faberlang/demos-b300:2026-12-v1.33.0`, ~4 s pull on Runpod, zero CUDA Toolkit / PyTorch), a live results dashboard + `receipt.json` downloads on **Connect → HTTP Service [8080]**, and automatic pod termination 180 seconds after completion.
 
 <p>
-  <a href="https://console.runpod.io/deploy?gpu=B300&amp;template=3an2r6kj6m&amp;ref=ky9do3ue&amp;utm_source=ian-zepp&amp;utm_medium=creator&amp;utm_campaign=b300-supply-dec2026&amp;utm_content=faber-demos">
-    <img alt="Deploy on RunPod (NVIDIA B300)" src="https://img.shields.io/badge/Deploy%20on%20RunPod-NVIDIA%20B300%20One--Click-673ab7?style=for-the-badge" />
+  <a href="https://console.runpod.io/deploy?gpu=B300&amp;template=3an2r6kj6m&amp;utm_source=ian-zepp&amp;utm_medium=creator&amp;utm_campaign=b300-supply-dec2026&amp;utm_content=faber-demos">
+    <img alt="Deploy on Runpod (NVIDIA B300)" src="https://img.shields.io/badge/Deploy%20on%20Runpod-NVIDIA%20B300%20One--Click-673ab7?style=for-the-badge" />
   </a>
   &nbsp;
-  <a href="https://console.runpod.io/hub/template/3an2r6kj6m?ref=ky9do3ue&amp;utm_source=ian-zepp&amp;utm_medium=creator&amp;utm_campaign=b300-supply-dec2026&amp;utm_content=faber-demos">
-    <img alt="RunPod Hub Template 3an2r6kj6m" src="https://img.shields.io/badge/RunPod%20Template-3an2r6kj6m-0284c7?style=for-the-badge" />
+  <a href="https://console.runpod.io/hub/template/3an2r6kj6m">
+    <img alt="Runpod Hub Template 3an2r6kj6m" src="https://img.shields.io/badge/Runpod%20Template-3an2r6kj6m-0284c7?style=for-the-badge" />
   </a>
   &nbsp;
   <a href="2026/12/container/">
@@ -93,7 +93,7 @@ Reproduce the frozen December 2026 `faber-v1.33.0` NVIDIA B300 evaluation suite 
   </a>
 </p>
 
-- **Direct one-click deploy:** [Launch on RunPod (NVIDIA B300)](https://console.runpod.io/deploy?gpu=B300&template=3an2r6kj6m&ref=ky9do3ue&utm_source=ian-zepp&utm_medium=creator&utm_campaign=b300-supply-dec2026&utm_content=faber-demos)
+- **Direct one-click deploy:** [Launch on Runpod (NVIDIA B300)](https://console.runpod.io/deploy?gpu=B300&template=3an2r6kj6m&utm_source=ian-zepp&utm_medium=creator&utm_campaign=b300-supply-dec2026&utm_content=faber-demos)
 - **Container definition, runner & template spec:** [`2026/12/container/`](2026/12/container/) (`PRESET=auto` scales automatically to `1× B300` (~4 min, ~$1 total) or `8× B300` full multi-TB suite)
 
 ### Included December 2026 Demo Workloads
