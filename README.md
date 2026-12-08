@@ -16,6 +16,7 @@
 </p>
 
 <p>
+  <a href="#b300-december-2026-evaluations-on-runpod"><strong>B300 Dec 2026 (RunPod)</strong></a> ·
   <a href="#featured-hardware-runs"><strong>Featured Runs</strong></a> ·
   <a href="#30-second-repro"><strong>30-Second Repro</strong></a> ·
   <a href="#archive-index"><strong>Archive Index</strong></a> ·
@@ -73,6 +74,36 @@ Every published number is backed by committed `faber --stats-file` JSON receipts
 </td>
 </tr>
 </table>
+
+## B300 December 2026 Evaluations on RunPod
+
+Reproduce the frozen December 2026 `faber-v1.33.0` NVIDIA B300 evaluation suite directly on RunPod with zero manual setup—one slim `106.2 MiB` OCI image (`ghcr.io/faberlang/demos-b300:2026-12-v1.33.0`, ~4 s pull on RunPod, zero CUDA Toolkit / PyTorch), a live results dashboard + `receipt.json` downloads on **Connect → HTTP Service [8080]**, and automatic pod termination 180 seconds after completion.
+
+<p>
+  <a href="https://console.runpod.io/deploy?gpu=B300&amp;template=3an2r6kj6m&amp;ref=ky9do3ue&amp;utm_source=ian-zepp&amp;utm_medium=creator&amp;utm_campaign=b300-supply-dec2026&amp;utm_content=faber-demos">
+    <img alt="Deploy on RunPod (NVIDIA B300)" src="https://img.shields.io/badge/Deploy%20on%20RunPod-NVIDIA%20B300%20One--Click-673ab7?style=for-the-badge" />
+  </a>
+  &nbsp;
+  <a href="https://console.runpod.io/hub/template/3an2r6kj6m?ref=ky9do3ue&amp;utm_source=ian-zepp&amp;utm_medium=creator&amp;utm_campaign=b300-supply-dec2026&amp;utm_content=faber-demos">
+    <img alt="RunPod Hub Template 3an2r6kj6m" src="https://img.shields.io/badge/RunPod%20Template-3an2r6kj6m-0284c7?style=for-the-badge" />
+  </a>
+  &nbsp;
+  <a href="2026/12/container/">
+    <img alt="Container Source &amp; Docs" src="https://img.shields.io/badge/Container%20Source-2026%2F12%2Fcontainer-334155?style=for-the-badge" />
+  </a>
+</p>
+
+- **Direct one-click deploy:** [Launch on RunPod (NVIDIA B300)](https://console.runpod.io/deploy?gpu=B300&template=3an2r6kj6m&ref=ky9do3ue&utm_source=ian-zepp&utm_medium=creator&utm_campaign=b300-supply-dec2026&utm_content=faber-demos)
+- **Container definition, runner & template spec:** [`2026/12/container/`](2026/12/container/) (`PRESET=auto` scales automatically to `1× B300` (~4 min, ~$1 total) or `8× B300` full multi-TB suite)
+
+### Included December 2026 Demo Workloads
+
+| Key | Repository Folder | `1× B300` (`PRESET=auto`) | `8× B300` (`PRESET=auto`) |
+| --- | --- | --- | --- |
+| `stencil` | [`2026/12/b300-8x-nvlink-stencil-v2/`](2026/12/b300-8x-nvlink-stencil-v2/) | 2.15B FP64 cells (`34.35 GB`, `P=1`, `1.65 TB/s`) | `P=1,2,4,8` NVLink ladder (`12.77 TB/s`, `7.97×` scaling) |
+| `flood` | [`2026/12/b300-global-flood-v2/`](2026/12/b300-global-flood-v2/) | `C1024 → C8192` (`204.75 GB` single-card FP64, `0 ppb`) | Full `C512 → C8192` ladder (`204.75 GB`, `0 ppb`) |
+| `exl3` | [`2026/12/b300-8x-exl3-quantization/`](2026/12/b300-8x-exl3-quantization/) | Single-GPU trellis (`1Mx1`, `17.18B`, `1.98 TB/s` real) | `1× → 8×` up to `3.85T` params (`1.926 TB`, `15.11 TB/s` real) |
+| `fusion` | [`2026/12/b300-8x-fusion-containment/`](2026/12/b300-8x-fusion-containment/) | Single-GPU 3D tokamak (`33.6Mx6`, `100%` GPU sat.) | `1× → 8×` up to `52.43B` particles (`1.70 TB` `f32`) |
 
 ## Featured Hardware Runs
 

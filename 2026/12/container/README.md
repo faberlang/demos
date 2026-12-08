@@ -1,10 +1,14 @@
 # One-Click RunPod Container (`2026/12`, `faber-v1.33.0`)
 
-Pre-baked slim OCI container (`~200 MB` compressed) wrapping the four frozen `2026/12` Faber `v1.33.0` demos verbatim—built for one-click RunPod deployment, live results inspection on HTTP port `8080`, and automatic pod termination so visitors never leave an expensive GPU pod idling.
+Pre-baked slim OCI container (`106.2 MiB` compressed, ~4 s pull on RunPod) wrapping the four frozen `2026/12` Faber `v1.33.0` demos verbatim—built for one-click RunPod deployment, live results inspection on HTTP port `8080`, and automatic pod termination so visitors never leave an expensive GPU pod idling.
+
+- **One-click RunPod deploy (NVIDIA B300):** [Launch Template `3an2r6kj6m` on RunPod](https://console.runpod.io/deploy?gpu=B300&template=3an2r6kj6m&ref=ky9do3ue&utm_source=ian-zepp&utm_medium=creator&utm_campaign=b300-supply-dec2026&utm_content=faber-demos)
+- **RunPod Hub template page:** https://console.runpod.io/hub/template/3an2r6kj6m?ref=ky9do3ue&utm_source=ian-zepp&utm_medium=creator&utm_campaign=b300-supply-dec2026&utm_content=faber-demos
+- **Public OCI image:** `ghcr.io/faberlang/demos-b300:2026-12-v1.33.0` (`linux/amd64`)
 
 ## What's Inside
 
-- **Zero CUDA Toolkit / zero `nvcc` / zero PyTorch:** `ubuntu:24.04` base (~200 MB, pulls in ~5 seconds on RunPod). Faber dynamically loads `libcuda.so.1` from the NVIDIA Container Toolkit host mount and emits PTX directly for the NVIDIA driver JIT.
+- **Zero CUDA Toolkit / zero `nvcc` / zero PyTorch:** `ubuntu:24.04` base (`106.2 MiB` compressed, pulls in ~4 seconds on RunPod). Faber dynamically loads `libcuda.so.1` from the NVIDIA Container Toolkit host mount and emits PTX directly for the NVIDIA driver JIT.
 - **Pinned `faber-v1.33.0`** (`/usr/local/bin/faber`, SHA-256 verified at build time).
 - **Pinned `runpodctl v3.1.1`** (`/usr/local/bin/runpodctl`, SHA-256 verified) plus RunPod GraphQL API fallback for reliable auto-termination inside a bare Ubuntu container.
 - **All four frozen `2026/12` demos verbatim** (reusing each demo's own `sim/` and `bench.py`):
