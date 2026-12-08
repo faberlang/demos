@@ -196,9 +196,41 @@ class DemoRunnerTest(unittest.TestCase):
             finally:
                 if proc.poll() is None:
                     state._stop_proc_tree(proc)
+                if proc.stdout is not None:
+                    proc.stdout.close()
                 state.set_active_proc(None)
                 server.shutdown()
                 server.server_close()
+
+    def test_stop_proc_tree_kills_sigterm_ignoring_grandchild(self) -> None:
+        # Parent exits immediately on SIGTERM while grandchild ignores SIGTERM and holds stdout open.
+        script = (
+            "import signal, subprocess, sys; "
+            "c = subprocess.Popen([sys.executable, '-c', "
+            "'import signal, time; signal.signal(signal.SIGTERM, signal.SIG_IGN); time.sleep(30)']); "
+            "print('ready', flush=True); "
+            "signal.pause()"
+        )
+        proc = subprocess.Popen(
+            [sys.executable, "-c", script],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            start_new_session=True,
+        )
+        try:
+            assert proc.stdout is not None
+            self.assertEqual(proc.stdout.readline().strip(), "ready")
+            RUNNER.RunnerState._stop_proc_tree(proc, grace_sec=0.3)
+            # Once the SIGKILL fallback fires on the process group, stdout reaches EOF even though parent already exited.
+            rest = proc.stdout.read()
+            self.assertEqual(rest, "")
+            rc = proc.wait(timeout=5)
+            self.assertNotEqual(rc, 0)
+        finally:
+            RUNNER.RunnerState._stop_proc_tree(proc, grace_sec=0.1)
+            if proc.stdout is not None:
+                proc.stdout.close()
 
     def test_set_active_proc_stops_immediately_if_terminate_already_set(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

@@ -112,35 +112,56 @@ class RunnerState:
         self._active_proc: subprocess.Popen[str] | None = None
 
     @staticmethod
-    def _stop_proc_tree(proc: subprocess.Popen[str]) -> None:
-        """Terminate a subprocess and its entire process group (with 5s SIGKILL fallback)."""
-        if proc.poll() is not None:
-            return
+    def _stop_proc_tree(proc: subprocess.Popen[str], grace_sec: float = 5.0) -> None:
+        """Terminate a subprocess and its entire process group, escalating to SIGKILL for any surviving members."""
         try:
             pgid = os.getpgid(proc.pid)
         except OSError:
-            pgid = None
-        try:
-            if pgid is not None and pgid != os.getpgrp():
-                os.killpg(pgid, signal.SIGTERM)
-            else:
-                proc.terminate()
-        except OSError:
-            return
+            pgid = proc.pid if proc.pid != os.getpgrp() else None
 
-        def _force_kill_later(p: subprocess.Popen[str], group_id: int | None) -> None:
+        use_pg = pgid is not None and pgid != os.getpgrp()
+        if use_pg:
+            assert pgid is not None
             try:
-                p.wait(timeout=5)
+                os.killpg(pgid, signal.SIGTERM)
+            except ProcessLookupError:
+                return
+            except OSError:
+                use_pg = False
+
+        if not use_pg:
+            if proc.poll() is not None:
+                return
+            try:
+                proc.terminate()
+            except OSError:
+                return
+
+        def _force_kill_later(p: subprocess.Popen[str], group_id: int | None, kill_group: bool, grace: float) -> None:
+            deadline = time.monotonic() + grace
+            if kill_group and group_id is not None:
+                while time.monotonic() < deadline:
+                    try:
+                        os.killpg(group_id, 0)
+                    except ProcessLookupError:
+                        return
+                    except OSError:
+                        break
+                    time.sleep(0.1)
+                try:
+                    os.killpg(group_id, signal.SIGKILL)
+                except OSError:
+                    pass
+                return
+            try:
+                p.wait(timeout=grace)
             except subprocess.TimeoutExpired:
                 try:
-                    if group_id is not None and group_id != os.getpgrp():
-                        os.killpg(group_id, signal.SIGKILL)
-                    else:
-                        p.kill()
+                    p.kill()
                 except OSError:
                     pass
 
-        threading.Thread(target=_force_kill_later, args=(proc, pgid), daemon=True).start()
+        threading.Thread(target=_force_kill_later, args=(proc, pgid, use_pg, grace_sec), daemon=True).start()
 
     def set_active_proc(self, proc: subprocess.Popen[str] | None) -> None:
         should_stop = False
