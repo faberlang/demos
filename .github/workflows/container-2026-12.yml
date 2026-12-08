@@ -26,6 +26,15 @@ jobs:
       - name: Run container runner unit tests
         run: python3 -m unittest -v 2026/12/container/test_runner.py
 
+      - name: Validate OCI tag input
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          if [[ ! "$TAG" =~ ^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$ ]]; then
+            echo "Invalid OCI tag: $TAG" >&2
+            exit 1
+          fi
+
       - name: Log in to GitHub Container Registry
         uses: docker/login-action@v3
         with:
@@ -34,21 +43,28 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build slim linux/amd64 demo image
+        env:
+          TAG: ${{ inputs.tag }}
         run: |
           docker build \
             -f 2026/12/container/Dockerfile \
-            -t "ghcr.io/faberlang/demos-b300:${{ inputs.tag }}" \
+            -t "ghcr.io/faberlang/demos-b300:${TAG}" \
             .
 
       - name: Smoke-test built container (--version and --dry-run)
+        env:
+          TAG: ${{ inputs.tag }}
         run: |
-          docker run --rm "ghcr.io/faberlang/demos-b300:${{ inputs.tag }}" faber --version
-          docker run --rm "ghcr.io/faberlang/demos-b300:${{ inputs.tag }}" --demo all --preset full --dry-run
+          docker run --rm "ghcr.io/faberlang/demos-b300:${TAG}" faber --version
+          docker run --rm "ghcr.io/faberlang/demos-b300:${TAG}" --demo all --preset full --dry-run
 
       - name: Push to GHCR
+        env:
+          TAG: ${{ inputs.tag }}
+          PUSH_LATEST: ${{ inputs.push_latest }}
         run: |
-          docker push "ghcr.io/faberlang/demos-b300:${{ inputs.tag }}"
-          if [ "${{ inputs.push_latest }}" = "true" ]; then
-            docker tag "ghcr.io/faberlang/demos-b300:${{ inputs.tag }}" "ghcr.io/faberlang/demos-b300:latest"
+          docker push "ghcr.io/faberlang/demos-b300:${TAG}"
+          if [ "${PUSH_LATEST}" = "true" ]; then
+            docker tag "ghcr.io/faberlang/demos-b300:${TAG}" "ghcr.io/faberlang/demos-b300:latest"
             docker push "ghcr.io/faberlang/demos-b300:latest"
           fi
