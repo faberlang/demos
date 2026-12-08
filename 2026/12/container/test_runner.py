@@ -155,12 +155,27 @@ class DemoRunnerTest(unittest.TestCase):
                 server.shutdown()
                 server.server_close()
 
-    def test_terminate_now_aborts_running_subprocess(self) -> None:
+    def test_terminate_now_aborts_running_process_tree(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             hw = RUNNER.HardwareInfo(0, "none", 0.0, "none")
             state = RUNNER.RunnerState(hw, "faber 1.33.0", Path(tmp), True, 180, "remove", control_token="tok-abort")
             state.phase = "running"
-            proc = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
+            # Spawn a parent + child sharing stdout in a dedicated session (like bench.py -> faber).
+            child_script = (
+                "import subprocess, sys, time; "
+                "c = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(30)']); "
+                "print('ready', flush=True); "
+                "c.wait()"
+            )
+            proc = subprocess.Popen(
+                [sys.executable, "-c", child_script],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                text=True,
+                start_new_session=True,
+            )
+            assert proc.stdout is not None
+            self.assertEqual(proc.stdout.readline().strip(), "ready")
             state.set_active_proc(proc)
             server = RUNNER.start_http_server(state, 0)
             try:
@@ -172,15 +187,33 @@ class DemoRunnerTest(unittest.TestCase):
                 )
                 with urllib.request.urlopen(req, timeout=5) as resp:
                     self.assertEqual(resp.status, 200)
+                # Both parent and grandchild must exit so stdout reaches EOF promptly.
+                rest = proc.stdout.read()
+                self.assertEqual(rest, "")
                 rc = proc.wait(timeout=5)
                 self.assertNotEqual(rc, 0)
                 self.assertTrue(state.terminate_now.is_set())
             finally:
                 if proc.poll() is None:
-                    proc.kill()
+                    state._stop_proc_tree(proc)
                 state.set_active_proc(None)
                 server.shutdown()
                 server.server_close()
+
+    def test_set_active_proc_stops_immediately_if_terminate_already_set(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            hw = RUNNER.HardwareInfo(0, "none", 0.0, "none")
+            state = RUNNER.RunnerState(hw, "faber 1.33.0", Path(tmp), True, 180, "remove", control_token="tok-race")
+            state.request_terminate()
+            proc = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"], start_new_session=True)
+            try:
+                state.set_active_proc(proc)
+                rc = proc.wait(timeout=5)
+                self.assertNotEqual(rc, 0)
+            finally:
+                if proc.poll() is None:
+                    proc.kill()
+                state.set_active_proc(None)
 
     def test_keepalive_serves_until_explicit_terminate_succeeds(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

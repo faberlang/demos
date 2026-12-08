@@ -111,32 +111,54 @@ class RunnerState:
         self.terminate_error = ""
         self._active_proc: subprocess.Popen[str] | None = None
 
+    @staticmethod
+    def _stop_proc_tree(proc: subprocess.Popen[str]) -> None:
+        """Terminate a subprocess and its entire process group (with 5s SIGKILL fallback)."""
+        if proc.poll() is not None:
+            return
+        try:
+            pgid = os.getpgid(proc.pid)
+        except OSError:
+            pgid = None
+        try:
+            if pgid is not None and pgid != os.getpgrp():
+                os.killpg(pgid, signal.SIGTERM)
+            else:
+                proc.terminate()
+        except OSError:
+            return
+
+        def _force_kill_later(p: subprocess.Popen[str], group_id: int | None) -> None:
+            try:
+                p.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                try:
+                    if group_id is not None and group_id != os.getpgrp():
+                        os.killpg(group_id, signal.SIGKILL)
+                    else:
+                        p.kill()
+                except OSError:
+                    pass
+
+        threading.Thread(target=_force_kill_later, args=(proc, pgid), daemon=True).start()
+
     def set_active_proc(self, proc: subprocess.Popen[str] | None) -> None:
+        should_stop = False
         with self.lock:
             self._active_proc = proc
+            if proc is not None and (self.terminate_now.is_set() or self.shutdown_requested.is_set()):
+                should_stop = True
+        if should_stop and proc is not None:
+            self._stop_proc_tree(proc)
 
     def request_terminate(self) -> None:
-        """Signal immediate termination and stop any in-flight benchmark subprocess."""
-        self.cancel_terminate.clear()
-        self.terminate_now.set()
+        """Signal immediate termination and stop any in-flight benchmark process tree."""
         with self.lock:
+            self.cancel_terminate.clear()
+            self.terminate_now.set()
             proc = self._active_proc
-        if proc is not None and proc.poll() is None:
-            try:
-                proc.terminate()
-            except OSError:
-                return
-
-            def _force_kill_later(p: subprocess.Popen[str]) -> None:
-                try:
-                    p.wait(timeout=5)
-                except subprocess.TimeoutExpired:
-                    try:
-                        p.kill()
-                    except OSError:
-                        pass
-
-            threading.Thread(target=_force_kill_later, args=(proc,), daemon=True).start()
+        if proc is not None:
+            self._stop_proc_tree(proc)
 
     def append_log(self, line: str, demo_idx: int | None = None) -> None:
         clean = line.rstrip("\r\n")
@@ -804,14 +826,11 @@ def main(argv: list[str] | None = None) -> int:
             state.terminate_error = warn
 
     def _handle_signal(_signum: int, _frame: Any) -> None:
-        state.shutdown_requested.set()
         with state.lock:
+            state.shutdown_requested.set()
             proc = state._active_proc
-        if proc is not None and proc.poll() is None:
-            try:
-                proc.terminate()
-            except OSError:
-                pass
+        if proc is not None:
+            state._stop_proc_tree(proc)
 
     signal.signal(signal.SIGTERM, _handle_signal)
     signal.signal(signal.SIGINT, _handle_signal)
@@ -839,6 +858,7 @@ def main(argv: list[str] | None = None) -> int:
             stderr=subprocess.STDOUT,
             text=True,
             bufsize=1,
+            start_new_session=True,
         )
         state.set_active_proc(proc)
         try:
