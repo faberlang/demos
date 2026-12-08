@@ -16,5 +16,5 @@
     { "key": "AUTO_TERMINATE_DELAY_SEC", "value": "180" },
     { "key": "HTTP_PORT", "value": "8080" }
   ],
-  "notes": "One-click reproducible Faber v1.33.0 B300 demo container (~200 MB slim Ubuntu 24.04 image, zero CUDA Toolkit/PyTorch). Auto-sizes to 1-8 GPUs (8x B300 runs full NVLink Stencil, Global Flood C8192, EXL3 3.85T, and Fusion 52.4B particles), serves live results + receipt downloads on HTTP port 8080, and auto-terminates after a 180s viewing grace period using RunPod's runtime-injected pod-scoped RUNPOD_POD_ID and RUNPOD_API_KEY (do not overwrite RUNPOD_API_KEY unless supplying an explicit RunPod Secret; if unavailable, the dashboard stays live with a manual termination warning)."
+  "notes": "One-click reproducible Faber v1.33.0 B300 demo container (~200 MB slim Ubuntu 24.04 image, zero CUDA Toolkit/PyTorch). Auto-sizes to 1-8 GPUs (8x B300 runs full NVLink Stencil, Global Flood C8192, EXL3 3.85T, and Fusion 52.4B particles), serves live results + receipt downloads on HTTP port 8080, and auto-terminates after a 180s viewing grace period using Runpod's runtime-injected pod-scoped RUNPOD_POD_ID and RUNPOD_API_KEY (do not overwrite RUNPOD_API_KEY unless supplying an explicit Runpod Secret; if unavailable, the dashboard stays live with a manual termination warning)."
 }
