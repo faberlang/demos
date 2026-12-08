@@ -13,10 +13,13 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import hmac
 import html
 import json
 import os
+import secrets
 import shutil
+import signal
 import subprocess
 import sys
 import threading
@@ -28,7 +31,7 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
-from urllib.parse import unquote
+from urllib.parse import parse_qs, unquote, urlparse
 
 DEMO_REGISTRY: dict[str, dict[str, str]] = {
     "stencil": {
@@ -78,13 +81,22 @@ class DemoRunState:
 class RunnerState:
     """Thread-safe shared state between the benchmark thread and HTTP dashboard."""
 
-    def __init__(self, hardware: HardwareInfo, faber_version: str, out_root: Path, auto_terminate: bool, delay_sec: int, action: str) -> None:
+    def __init__(
+        self,
+        hardware: HardwareInfo,
+        faber_version: str,
+        out_root: Path,
+        auto_terminate: bool,
+        delay_sec: int,
+        action: str,
+        control_token: str | None = None,
+    ) -> None:
         self.lock = threading.Lock()
         self.started_utc = dt.datetime.now(dt.timezone.utc).isoformat()
         self.hardware = hardware
         self.faber_version = faber_version
         self.out_root = out_root
-        self.phase = "initializing"  # initializing | running | countdown | done | terminating
+        self.phase = "initializing"  # initializing | running | countdown | done | terminating | terminate_failed
         self.demos: list[DemoRunState] = []
         self.live_log: list[str] = []
         self.auto_terminate = auto_terminate
@@ -93,7 +105,81 @@ class RunnerState:
         self.countdown_remaining: int | None = None
         self.cancel_terminate = threading.Event()
         self.terminate_now = threading.Event()
+        self.shutdown_requested = threading.Event()
         self.pod_id = os.environ.get("RUNPOD_POD_ID", "")
+        self.control_token = (control_token or os.environ.get("CONTROL_TOKEN", "").strip() or secrets.token_urlsafe(12))
+        self.terminate_error = ""
+        self._active_proc: subprocess.Popen[str] | None = None
+
+    @staticmethod
+    def _stop_proc_tree(proc: subprocess.Popen[str], grace_sec: float = 5.0) -> None:
+        """Terminate a subprocess and its entire process group, escalating to SIGKILL for any surviving members."""
+        try:
+            pgid = os.getpgid(proc.pid)
+        except OSError:
+            pgid = proc.pid if proc.pid != os.getpgrp() else None
+
+        use_pg = pgid is not None and pgid != os.getpgrp()
+        if use_pg:
+            assert pgid is not None
+            try:
+                os.killpg(pgid, signal.SIGTERM)
+            except ProcessLookupError:
+                return
+            except OSError:
+                use_pg = False
+
+        if not use_pg:
+            if proc.poll() is not None:
+                return
+            try:
+                proc.terminate()
+            except OSError:
+                return
+
+        def _force_kill_later(p: subprocess.Popen[str], group_id: int | None, kill_group: bool, grace: float) -> None:
+            deadline = time.monotonic() + grace
+            if kill_group and group_id is not None:
+                while time.monotonic() < deadline:
+                    try:
+                        os.killpg(group_id, 0)
+                    except ProcessLookupError:
+                        return
+                    except OSError:
+                        break
+                    time.sleep(0.1)
+                try:
+                    os.killpg(group_id, signal.SIGKILL)
+                except OSError:
+                    pass
+                return
+            try:
+                p.wait(timeout=grace)
+            except subprocess.TimeoutExpired:
+                try:
+                    p.kill()
+                except OSError:
+                    pass
+
+        threading.Thread(target=_force_kill_later, args=(proc, pgid, use_pg, grace_sec), daemon=True).start()
+
+    def set_active_proc(self, proc: subprocess.Popen[str] | None) -> None:
+        should_stop = False
+        with self.lock:
+            self._active_proc = proc
+            if proc is not None and (self.terminate_now.is_set() or self.shutdown_requested.is_set()):
+                should_stop = True
+        if should_stop and proc is not None:
+            self._stop_proc_tree(proc)
+
+    def request_terminate(self) -> None:
+        """Signal immediate termination and stop any in-flight benchmark process tree."""
+        with self.lock:
+            self.cancel_terminate.clear()
+            self.terminate_now.set()
+            proc = self._active_proc
+        if proc is not None:
+            self._stop_proc_tree(proc)
 
     def append_log(self, line: str, demo_idx: int | None = None) -> None:
         clean = line.rstrip("\r\n")
@@ -118,6 +204,7 @@ class RunnerState:
                 "auto_terminate": self.auto_terminate,
                 "auto_terminate_action": self.auto_terminate_action,
                 "auto_terminate_cancelled": self.cancel_terminate.is_set(),
+                "terminate_error": self.terminate_error,
                 "countdown_remaining": self.countdown_remaining,
                 "hardware": asdict(self.hardware),
                 "demos": [asdict(d) for d in self.demos],
@@ -265,8 +352,18 @@ def build_demo_command(
     return cmd
 
 
+def has_termination_credentials(custom_cmd: str | None = None) -> bool:
+    """Check whether any pod termination credential or custom command is configured."""
+    if custom_cmd and custom_cmd.strip():
+        return True
+    api_key = os.environ.get("RUNPOD_API_KEY", "").strip()
+    if api_key and not (api_key.startswith("{{") and api_key.endswith("}}")):
+        return True
+    return (Path.home() / ".runpod" / "config.toml").is_file()
+
+
 def terminate_pod(action: str, custom_cmd: str | None = None) -> tuple[bool, str]:
-    """Terminate or stop a RunPod pod cleanly via custom hook, runpodctl, or GraphQL fallback."""
+    """Terminate or stop a RunPod pod cleanly via custom hook, runpodctl, REST, or GraphQL fallback."""
     if custom_cmd:
         proc = subprocess.run(["bash", "-lc", custom_cmd], text=True, capture_output=True)
         ok = proc.returncode == 0
@@ -289,30 +386,51 @@ def terminate_pod(action: str, custom_cmd: str | None = None) -> tuple[bool, str
             if proc.returncode == 0:
                 return True, f"succeeded via `{' '.join(cmd)}`"
 
-    # Final fallback: RunPod GraphQL API with pod-scoped RUNPOD_API_KEY.
+    # Fallback 1: RunPod REST v1 API using Authorization: Bearer header.
     api_key = os.environ.get("RUNPOD_API_KEY", "").strip()
-    if api_key:
+    if api_key and not (api_key.startswith("{{") and api_key.endswith("}}")):
+        rest_url = (
+            f"https://rest.runpod.io/v1/pods/{pod_id}"
+            if action == "remove"
+            else f"https://rest.runpod.io/v1/pods/{pod_id}/stop"
+        )
+        rest_req = urllib.request.Request(
+            rest_url,
+            headers={"Authorization": f"Bearer {api_key}"},
+            method="DELETE" if action == "remove" else "POST",
+        )
+        try:
+            with urllib.request.urlopen(rest_req, timeout=15) as resp:
+                if 200 <= resp.status < 300:
+                    return True, f"succeeded via RunPod REST API ({action})"
+        except (urllib.error.URLError, OSError):
+            pass
+
+        # Fallback 2: RunPod GraphQL API using Authorization: Bearer header.
         mutation = (
             f'mutation {{ podTerminate(input: {{ podId: "{pod_id}" }}) }}'
             if action == "remove"
             else f'mutation {{ podStop(input: {{ podId: "{pod_id}" }}) {{ id desiredStatus }} }}'
         )
-        req = urllib.request.Request(
-            f"https://api.runpod.io/graphql?api_key={api_key}",
+        gql_req = urllib.request.Request(
+            "https://api.runpod.io/graphql",
             data=json.dumps({"query": mutation}).encode("utf-8"),
-            headers={"Content-Type": "application/json"},
+            headers={
+                "Content-Type": "application/json",
+                "Authorization": f"Bearer {api_key}",
+            },
             method="POST",
         )
         try:
-            with urllib.request.urlopen(req, timeout=15) as resp:
+            with urllib.request.urlopen(gql_req, timeout=15) as resp:
                 body = resp.read().decode("utf-8", errors="replace")
                 if resp.status == 200 and '"errors"' not in body:
                     return True, f"succeeded via RunPod GraphQL API ({action})"
                 return False, f"GraphQL response {resp.status}: {body[:200]}"
         except (urllib.error.URLError, OSError) as exc:
-            return False, f"GraphQL fallback failed: {exc}"
+            return False, f"RunPod API fallback failed: {exc}"
 
-    return False, "neither runpodctl nor RUNPOD_API_KEY succeeded"
+    return False, "no RunPod termination credentials found (RUNPOD_API_KEY / ~/.runpod/config.toml missing)"
 
 
 def render_html(snap: dict[str, Any]) -> str:
@@ -321,32 +439,61 @@ def render_html(snap: dict[str, Any]) -> str:
     phase = html.escape(str(snap["phase"]))
     faber_ver = html.escape(str(snap["faber_version"]))
     refresh = '<meta http-equiv="refresh" content="3">' if snap["phase"] in ("initializing", "running", "countdown") else ""
+    action = html.escape(str(snap["auto_terminate_action"]))
+    can_control = bool(snap["pod_id"] or snap["auto_terminate"] or snap["phase"] in ("running", "countdown", "done", "terminate_failed"))
 
-    countdown_banner = ""
+    control_bar = ""
+    if can_control:
+        cancel_btn = (
+            f'<button class="btn secondary" type="button" onclick="sendControl(\'/api/cancel-terminate\')">Cancel Auto-{action}</button>'
+            if snap["phase"] in ("initializing", "running", "countdown") and snap["auto_terminate"] and not snap["auto_terminate_cancelled"]
+            else ""
+        )
+        term_btn = (
+            '<button class="btn danger" type="button" onclick="sendControl(\'/api/terminate\')">Terminate Pod Now</button>'
+            if snap["phase"] != "terminating"
+            else ""
+        )
+        if cancel_btn or term_btn:
+            control_bar = (
+                '<div class="controls">'
+                '<input id="ctrl-token" type="password" placeholder="Control token (see RunPod Pod Logs)" autocomplete="off">'
+                f'{cancel_btn}{term_btn}'
+                '<span id="ctrl-msg" class="ctrl-msg"></span>'
+                "</div>"
+            )
+
+    banners: list[str] = []
+    if snap.get("terminate_error"):
+        banners.append(
+            f'<div class="banner fail"><strong>Pod termination warning:</strong> '
+            f'{html.escape(str(snap["terminate_error"]))} — stop or terminate this pod manually in the RunPod console if billing should stop.</div>'
+        )
     if snap["phase"] == "countdown" and snap["countdown_remaining"] is not None:
-        action = html.escape(str(snap["auto_terminate_action"]))
         secs = int(snap["countdown_remaining"])
-        countdown_banner = (
-            f'<div class="banner warn">'
-            f'<strong>Auto-{action} in {secs}s</strong> — review or download receipts below. '
-            f'<form method="post" action="/api/cancel-terminate" style="display:inline">'
-            f'<button class="btn secondary" type="submit">Cancel Auto-{action}</button></form> '
-            f'<form method="post" action="/api/terminate" style="display:inline">'
-            f'<button class="btn danger" type="submit">Terminate Pod Now</button></form>'
-            f"</div>"
+        banners.append(
+            f'<div class="banner warn"><strong>Auto-{action} in {secs}s</strong> — review or download receipts below, or enter your control token from RunPod Pod Logs to cancel or terminate immediately.</div>'
         )
-    elif snap["phase"] == "done" and snap["pod_id"]:
-        countdown_banner = (
-            '<div class="banner ok"><strong>All runs finished.</strong> '
-            '<form method="post" action="/api/terminate" style="display:inline">'
-            '<button class="btn danger" type="submit">Terminate Pod Now</button></form></div>'
+    elif snap["phase"] == "running":
+        banners.append(
+            '<div class="banner info"><strong>Benchmarks running.</strong> Live output streams below; you can abort and terminate immediately at any time with your control token.</div>'
         )
+    elif snap["phase"] == "done":
+        banners.append(
+            '<div class="banner ok"><strong>All runs finished.</strong> Dashboard remains live for reviewing or downloading receipts.</div>'
+        )
+    elif snap["phase"] == "terminate_failed":
+        banners.append(
+            '<div class="banner fail"><strong>Auto-termination did not complete.</strong> Dashboard remains live so you can retry termination or stop the pod in the RunPod console.</div>'
+        )
+    countdown_banner = "".join(banners) + control_bar
 
     cards: list[str] = []
     for d in snap["demos"]:
         badge_cls = {
             "passed": "pass",
             "failed": "fail",
+            "aborted": "fail",
             "running": "run",
             "pending": "pend",
         }.get(d["status"], "pend")
@@ -389,9 +536,14 @@ def render_html(snap: dict[str, Any]) -> str:
   .wrap {{ max-width:1100px; margin:0 auto; }}
   h1 {{ margin:0 0 6px; font-size:1.5rem; color:#f8fafc; }}
   .sub {{ color:#94a3b8; margin-bottom:18px; font-size:0.95rem; }}
-  .banner {{ padding:12px 16px; border-radius:8px; margin-bottom:18px; }}
+  .banner {{ padding:12px 16px; border-radius:8px; margin-bottom:12px; }}
   .banner.warn {{ background:#3b270c; border:1px solid #d97706; color:#fde68a; }}
+  .banner.info {{ background:#0f2544; border:1px solid #3b82f6; color:#bfdbfe; }}
   .banner.ok {{ background:#0d2e22; border:1px solid #10b981; color:#a7f3d0; }}
+  .banner.fail {{ background:#450a0a; border:1px solid #ef4444; color:#fecaca; }}
+  .controls {{ display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-bottom:18px; }}
+  .controls input {{ background:#111827; color:#f8fafc; border:1px solid #374151; border-radius:6px; padding:6px 10px; min-width:260px; }}
+  .ctrl-msg {{ font-size:0.85rem; color:#fde68a; }}
   .card {{ background:#111827; border:1px solid #1f2937; border-radius:10px; padding:16px; margin-bottom:16px; }}
   .card-head {{ display:flex; justify-content:space-between; align-items:center; gap:12px; }}
   .card-head h2 {{ margin:0; font-size:1.1rem; }}
@@ -403,7 +555,7 @@ def render_html(snap: dict[str, Any]) -> str:
   .badge.pend {{ background:#1f2937; color:#9ca3af; }}
   pre {{ background:#030712; border:1px solid #1f2937; border-radius:6px; padding:12px; overflow-x:auto; font-size:0.82rem; color:#e2e8f0; }}
   a {{ color:#38bdf8; }}
-  .btn {{ cursor:pointer; border:none; border-radius:6px; padding:6px 12px; font-weight:600; margin-left:8px; }}
+  .btn {{ cursor:pointer; border:none; border-radius:6px; padding:6px 12px; font-weight:600; }}
   .btn.danger {{ background:#dc2626; color:#fff; }}
   .btn.secondary {{ background:#374151; color:#f9fafb; }}
 </style>
@@ -425,6 +577,38 @@ def render_html(snap: dict[str, Any]) -> str:
     <pre class="log">{live_log}</pre>
   </section>
 </div>
+<script>
+(function() {{
+  const input = document.getElementById('ctrl-token');
+  if (input) {{
+    input.value = sessionStorage.getItem('faber_ctrl_token') || '';
+    input.addEventListener('input', () => sessionStorage.setItem('faber_ctrl_token', input.value));
+  }}
+  window.sendControl = async function(endpoint) {{
+    const msg = document.getElementById('ctrl-msg');
+    const token = (input ? input.value : '').trim();
+    if (!token) {{
+      if (msg) msg.textContent = 'Enter the control token from RunPod Pod Logs first.';
+      return;
+    }}
+    try {{
+      const resp = await fetch(endpoint, {{
+        method: 'POST',
+        headers: {{ 'X-Faber-Control-Token': token }}
+      }});
+      const text = await resp.text();
+      if (resp.ok) {{
+        if (msg) msg.textContent = text || 'OK';
+        setTimeout(() => location.reload(), 500);
+      }} else {{
+        if (msg) msg.textContent = 'Denied (' + resp.status + '): ' + text;
+      }}
+    }} catch (err) {{
+      if (msg) msg.textContent = 'Request error: ' + err;
+    }}
+  }};
+}})();
+</script>
 </body>
 </html>
 """
@@ -444,6 +628,32 @@ def start_http_server(state: RunnerState, port: int) -> ThreadingHTTPServer:
             self.send_header("Cache-Control", "no-store")
             self.end_headers()
             self.wfile.write(payload)
+
+        def _authorize_post(self) -> bool:
+            """Enforce same-origin check (CSRF) and constant-time control token auth."""
+            origin = self.headers.get("Origin", "").strip()
+            host = self.headers.get("Host", "").strip()
+            if origin and host:
+                parsed = urlparse(origin)
+                if parsed.netloc.lower() != host.lower():
+                    self._send(HTTPStatus.FORBIDDEN, "text/plain; charset=utf-8", b"cross-origin request denied\n")
+                    return False
+            fetch_site = self.headers.get("Sec-Fetch-Site", "").strip().lower()
+            if fetch_site and fetch_site not in ("same-origin", "none"):
+                self._send(HTTPStatus.FORBIDDEN, "text/plain; charset=utf-8", b"cross-site request denied\n")
+                return False
+
+            supplied = self.headers.get("X-Faber-Control-Token", "").strip()
+            if not supplied:
+                length = int(self.headers.get("Content-Length", "0") or "0")
+                if 0 < length <= 4096:
+                    raw_body = self.rfile.read(length).decode("utf-8", errors="replace")
+                    supplied = parse_qs(raw_body).get("control_token", [""])[0].strip()
+
+            if not supplied or not hmac.compare_digest(supplied, state.control_token):
+                self._send(HTTPStatus.FORBIDDEN, "text/plain; charset=utf-8", b"invalid or missing control token\n")
+                return False
+            return True
 
         def do_GET(self) -> None:  # noqa: N802
             path = self.path.split("?", 1)[0]
@@ -469,20 +679,19 @@ def start_http_server(state: RunnerState, port: int) -> ThreadingHTTPServer:
 
         def do_POST(self) -> None:  # noqa: N802
             path = self.path.split("?", 1)[0]
+            if path not in ("/api/cancel-terminate", "/api/terminate"):
+                self._send(HTTPStatus.NOT_FOUND, "text/plain", b"not found\n")
+                return
+            if not self._authorize_post():
+                return
             if path == "/api/cancel-terminate":
                 state.cancel_terminate.set()
-                self.send_response(HTTPStatus.SEE_OTHER)
-                self.send_header("Location", "/")
-                self.end_headers()
+                self._send(HTTPStatus.OK, "text/plain; charset=utf-8", b"auto-terminate cancelled\n")
                 return
             if path == "/api/terminate":
-                state.cancel_terminate.clear()
-                state.terminate_now.set()
-                self.send_response(HTTPStatus.SEE_OTHER)
-                self.send_header("Location", "/")
-                self.end_headers()
+                state.request_terminate()
+                self._send(HTTPStatus.OK, "text/plain; charset=utf-8", b"termination requested\n")
                 return
-            self._send(HTTPStatus.NOT_FOUND, "text/plain", b"not found\n")
 
     server = ThreadingHTTPServer(("0.0.0.0", port), Handler)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
@@ -513,8 +722,38 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--no-auto-terminate", dest="auto_terminate", action="store_false")
     parser.add_argument("--auto-terminate-action", choices=("remove", "stop"), default=os.environ.get("AUTO_TERMINATE_ACTION", "remove"))
     parser.add_argument("--auto-terminate-delay-sec", type=int, default=int(os.environ.get("AUTO_TERMINATE_DELAY_SEC", "180")))
+    parser.add_argument("--exit-when-done", action="store_true", help="Exit immediately when runs finish instead of keeping the HTTP dashboard alive")
     parser.add_argument("--dry-run", action="store_true")
     return parser.parse_args(argv)
+
+
+def _attempt_termination(state: RunnerState) -> bool:
+    """Attempt pod termination and update RunnerState with outcome."""
+    with state.lock:
+        state.phase = "terminating"
+    ok, detail = terminate_pod(state.auto_terminate_action, os.environ.get("AUTO_TERMINATE_CMD"))
+    print(f"[faber-demo] auto-{state.auto_terminate_action}: {detail}", flush=True)
+    state.append_log(f"[faber-demo] auto-{state.auto_terminate_action}: {detail}")
+    if ok:
+        with state.lock:
+            state.terminate_error = ""
+        return True
+    with state.lock:
+        state.terminate_error = detail
+        state.phase = "terminate_failed"
+        state.countdown_remaining = None
+    return False
+
+
+def serve_until_shutdown(state: RunnerState) -> bool:
+    """Keep the live dashboard serving after completion/cancellation/failure until shutdown or successful Terminate Now."""
+    while not state.shutdown_requested.is_set():
+        if state.terminate_now.is_set():
+            state.terminate_now.clear()
+            if _attempt_termination(state):
+                return True
+        time.sleep(0.5)
+    return False
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -596,15 +835,34 @@ def main(argv: list[str] | None = None) -> int:
     if args.http_port > 0:
         try:
             server = start_http_server(state, args.http_port)
-            print(f"[faber-demo] live dashboard listening on http://0.0.0.0:{args.http_port}")
+            print(f"[faber-demo] live dashboard listening on http://0.0.0.0:{args.http_port}", flush=True)
+            print(f"[faber-demo] dashboard control token (for Cancel / Terminate Now): {state.control_token}", flush=True)
         except OSError as exc:
             print(f"[faber-demo] warning: could not bind HTTP dashboard on port {args.http_port}: {exc}", file=sys.stderr)
+
+    if state.auto_terminate and state.pod_id and not has_termination_credentials(os.environ.get("AUTO_TERMINATE_CMD")):
+        warn = "AUTO_TERMINATE=1 on RunPod but no RUNPOD_API_KEY or ~/.runpod/config.toml was detected"
+        print(f"[faber-demo] warning: {warn}", file=sys.stderr, flush=True)
+        with state.lock:
+            state.terminate_error = warn
+
+    def _handle_signal(_signum: int, _frame: Any) -> None:
+        with state.lock:
+            state.shutdown_requested.set()
+            proc = state._active_proc
+        if proc is not None:
+            state._stop_proc_tree(proc)
+
+    signal.signal(signal.SIGTERM, _handle_signal)
+    signal.signal(signal.SIGINT, _handle_signal)
 
     with state.lock:
         state.phase = "running"
 
     any_failed = False
     for idx, demo in enumerate(state.demos):
+        if state.terminate_now.is_set() or state.shutdown_requested.is_set():
+            break
         Path(demo.out_dir).mkdir(parents=True, exist_ok=True)
         with state.lock:
             demo.status = "running"
@@ -621,13 +879,18 @@ def main(argv: list[str] | None = None) -> int:
             stderr=subprocess.STDOUT,
             text=True,
             bufsize=1,
+            start_new_session=True,
         )
-        assert proc.stdout is not None
-        for line in proc.stdout:
-            sys.stdout.write(line)
-            sys.stdout.flush()
-            state.append_log(line, idx)
-        rc = proc.wait()
+        state.set_active_proc(proc)
+        try:
+            assert proc.stdout is not None
+            for line in proc.stdout:
+                sys.stdout.write(line)
+                sys.stdout.flush()
+                state.append_log(line, idx)
+            rc = proc.wait()
+        finally:
+            state.set_active_proc(None)
         elapsed = round(time.monotonic() - t0, 2)
 
         report_path = Path(demo.out_dir) / "REPORT.md"
@@ -635,10 +898,11 @@ def main(argv: list[str] | None = None) -> int:
         report_md = report_path.read_text(encoding="utf-8") if report_path.is_file() else ""
         receipt_rel = f"{demo.key}/receipt.json" if receipt_path.is_file() else ""
 
+        aborted = state.terminate_now.is_set() or state.shutdown_requested.is_set()
         with state.lock:
             demo.exit_code = rc
             demo.elapsed_sec = elapsed
-            demo.status = "passed" if rc == 0 else "failed"
+            demo.status = "aborted" if aborted and rc != 0 else ("passed" if rc == 0 else "failed")
             demo.report_md = report_md
             demo.receipt_rel = receipt_rel
 
@@ -646,47 +910,69 @@ def main(argv: list[str] | None = None) -> int:
             print(f"\n--- {demo.key} REPORT.md ---\n{report_md}\n", flush=True)
         if rc != 0:
             any_failed = True
+        if aborted:
+            break
 
     summary_path = out_root / "summary.json"
     summary_path.write_text(json.dumps(state.snapshot(), indent=2) + "\n", encoding="utf-8")
     print(f"[faber-demo] complete (status={'FAILED' if any_failed else 'PASS'}); summary written to {summary_path}", flush=True)
 
-    # Auto-terminate countdown (gives tweet/template users time to read or download results).
-    should_terminate = state.auto_terminate and (bool(state.pod_id) or bool(os.environ.get("AUTO_TERMINATE_CMD")))
-    if should_terminate:
-        with state.lock:
-            state.phase = "countdown"
-            state.countdown_remaining = state.delay_sec
-        if state.delay_sec > 0:
-            print(
-                f"[faber-demo] auto-{state.auto_terminate_action} in {state.delay_sec}s "
-                f"(open HTTP port {args.http_port} to view/download or cancel).",
-                flush=True,
-            )
-            deadline = time.monotonic() + state.delay_sec
-            while True:
-                if state.cancel_terminate.is_set() or state.terminate_now.is_set():
-                    break
-                rem = max(0, int(round(deadline - time.monotonic())))
-                with state.lock:
-                    state.countdown_remaining = rem
-                if rem <= 0:
-                    break
-                time.sleep(1)
-
-        if not state.cancel_terminate.is_set():
+    # Immediate user-requested termination (including mid-benchmark aborts).
+    if state.terminate_now.is_set():
+        state.terminate_now.clear()
+        if _attempt_termination(state):
+            if server is not None:
+                server.shutdown()
+            return 1 if any_failed else 0
+    else:
+        # Auto-terminate countdown (gives tweet/template users time to read or download results).
+        should_terminate = (
+            not state.shutdown_requested.is_set()
+            and state.auto_terminate
+            and (bool(state.pod_id) or bool(os.environ.get("AUTO_TERMINATE_CMD")))
+        )
+        if should_terminate:
             with state.lock:
-                state.phase = "terminating"
-            ok, detail = terminate_pod(state.auto_terminate_action, os.environ.get("AUTO_TERMINATE_CMD"))
-            print(f"[faber-demo] auto-{state.auto_terminate_action}: {detail}", flush=True)
-            if ok:
-                return 1 if any_failed else 0
-        else:
-            print("[faber-demo] auto-terminate cancelled by user.", flush=True)
+                state.phase = "countdown"
+                state.countdown_remaining = state.delay_sec
+            if state.delay_sec > 0:
+                print(
+                    f"[faber-demo] auto-{state.auto_terminate_action} in {state.delay_sec}s "
+                    f"(open HTTP port {args.http_port} to view/download or cancel).",
+                    flush=True,
+                )
+                deadline = time.monotonic() + state.delay_sec
+                while not state.shutdown_requested.is_set():
+                    if state.cancel_terminate.is_set() or state.terminate_now.is_set():
+                        break
+                    rem = max(0, int(round(deadline - time.monotonic())))
+                    with state.lock:
+                        state.countdown_remaining = rem
+                    if rem <= 0:
+                        break
+                    time.sleep(0.5)
+
+            if state.terminate_now.is_set() or (not state.cancel_terminate.is_set() and not state.shutdown_requested.is_set()):
+                state.terminate_now.clear()
+                if _attempt_termination(state):
+                    if server is not None:
+                        server.shutdown()
+                    return 1 if any_failed else 0
+            elif state.cancel_terminate.is_set():
+                print("[faber-demo] auto-terminate cancelled by user.", flush=True)
 
     with state.lock:
-        state.phase = "done"
+        if state.phase != "terminate_failed":
+            state.phase = "done"
         state.countdown_remaining = None
+
+    if server is not None and not args.exit_when_done and not state.shutdown_requested.is_set():
+        print(
+            f"[faber-demo] dashboard remains live on http://0.0.0.0:{args.http_port} "
+            "(send SIGTERM/Ctrl+C or use Terminate Pod Now to exit).",
+            flush=True,
+        )
+        serve_until_shutdown(state)
 
     if server is not None:
         server.shutdown()
